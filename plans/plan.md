@@ -37,8 +37,8 @@ Statuses: `todo` · `active` · `blocked` · `done`. Progress is `done/total` ta
 | [P3 Config, presets & CLI](phases/phase-3-config-cli.md) | Config schema, presets, `init`, review queue, reports | done | 12/12 |
 | [P4 Adapters & advisories](phases/phase-4-adapters-advisories.md) | Ecosystem adapters, `doctor`, warnings catalog | done | 10/10 |
 | [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | blocked | 10/11 |
-| [P6 Upstream sync](phases/phase-6-upstream-sync.md) | `sync` workflow and new-identifier radar | active | 0/8 |
-| [P7 Agent surface](phases/phase-7-agent-surface.md) | JSON contracts, MCP server, skills, agent evals | todo | 0/10 |
+| [P6 Upstream sync](phases/phase-6-upstream-sync.md) | `sync` workflow and new-identifier radar | done | 8/8 |
+| [P7 Agent surface](phases/phase-7-agent-surface.md) | JSON contracts, MCP server, skills, agent evals | active | 0/10 |
 | [P8 Hardening & release](phases/phase-8-hardening-release.md) | Docs, security review, perf, 0.1 release. **Gate G2** | todo | 0/10 |
 
 **Gates** are go/no-go checkpoints, not tasks. G1 (end of P5) decides whether the tool generalises beyond one
@@ -69,6 +69,6 @@ codebase family. G2 (end of P8) decides whether to publish it as open source. Cr
 
 ## Current state (keep to 5 lines)
 
-- Phases 0–4 done, Phase 5 technical deliverables complete (66/95 tasks done; P5.11 Gate G1 human sign-off held for Kusal).
-- Universal invariant suite I1–I16 passes on all 6 seeded adversarial fixtures and all 8 multi-ecosystem corpus fixtures (0% false-rewrite, 0% false-protect, scorecards in `evaluations/corpus-summary.{json,md}`); mutation score 100% (6/6 killed).
-- Next action: **Phase 6 Upstream Sync (P6.01–P6.08)** in `packages/engine/src/sync.ts` and `@rebadge/cli`.
+- Phases 0–4 and 6 done; Phase 5 technical deliverables complete (74/95 tasks done; P5.11 Gate G1 held for Kusal).
+- Phase 6 (`sync init|status|radar|run|abort`, git-trailer recovery, throwaway worktree snapshots, config-drift re-baseline, fork-overlap conflict hotspots) verified with real temporary git-repo tests (49/49 unit tests passing).
+- Next action: **Phase 7 Agent Surface (P7.01–P7.10)** — contract tests, `@rebadge/mcp` server, `skills/rebadge/`, deterministic scripted-agent evaluation.

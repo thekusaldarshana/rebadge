@@ -1,6 +1,6 @@
 ---
 title: Phase 7, Agent surface
-status: todo
+status: active
 updated: 2026-12-05
 ---
 

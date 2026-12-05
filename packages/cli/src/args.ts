@@ -62,6 +62,9 @@ export interface ParsedCliArgs {
     readonly strict: boolean;
     readonly upstream?: string;
     readonly branch?: string;
+    readonly ref?: string;
+    readonly snapshotOnly: boolean;
+    readonly deleteBranch: boolean;
     readonly dryRun: boolean;
   };
 }
@@ -141,6 +144,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         strict: { type: "boolean", default: false },
         upstream: { type: "string" },
         branch: { type: "string" },
+        ref: { type: "string" },
+        "snapshot-only": { type: "boolean", default: false },
+        "delete-branch": { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
       },
     });
@@ -215,6 +221,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   const message = getString(values.message);
   const upstream = getString(values.upstream);
   const branch = getString(values.branch);
+  const ref = getString(values.ref);
 
   return {
     command,
@@ -255,6 +262,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       strict: getBool(values.strict),
       ...(upstream !== undefined ? { upstream } : {}),
       ...(branch !== undefined ? { branch } : {}),
+      ...(ref !== undefined ? { ref } : {}),
+      snapshotOnly: getBool(values["snapshot-only"]),
+      deleteBranch: getBool(values["delete-branch"]),
       dryRun: getBool(values["dry-run"]),
     },
   };

@@ -20,6 +20,16 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-05, Antigravity, P6.01–P6.08
+
+- Completed Phase 6 Upstream Sync (`packages/engine/src/sync.ts`, `packages/engine/src/sync.test.ts`, `packages/cli/src/sync-command.ts`, `packages/cli/src/args.ts`, `packages/cli/src/commands.ts`):
+  - Implemented sync state recovery from `.rebadge/sync-state.json` and pure git-history trailers (`Rebadge-Upstream`, `Rebadge-Upstream-Ref`, `Rebadge-Config`, `Rebadge-Plan`) across both HEAD and `rebadge/upstream-snapshot`.
+  - Implemented `syncInit` (baseline snapshot + `-s ours` merge-base anchor), `syncStatus` (commits behind, force-push detection, config-drift detection), `syncRadar` (throwaway worktree diff ranking new high/medium/low external identifiers, new files, new advisories), `syncRun` (config-drift re-baseline commit, parent-chained deterministic snapshots, `--snapshot-only`, fork-overlap conflict hotspot classification without auto-resolve/push), and `syncAbort`.
+  - Wired `rebadge sync init|status|radar|run|abort` into `@rebadge/cli` with `--ref`, `--branch`, `--snapshot-only`, and `--delete-branch`.
+  - Verified full multi-snapshot replay, trailer-only recovery, radar detection, config-drift re-baseline, fork-overlap conflict classification, and abort cleanup on real temporary git repositories (`49/49` unit tests passing).
+- Decisions: multi-hop partially rebranded fork chains remain modeled via protect rules in v1 (tracked in `plans/13-risks-and-open-questions.md`); real-history replay on live repos is never touched during automated runs.
+- Next: Phase 7 Agent Surface (P7.01–P7.10).
+
 ## 2026-12-05, Antigravity, P5.01–P5.10 (P5.11 blocked on Gate G1 sign-off)
 
 - Completed Phase 5 technical deliverables (`packages/testkit`, `scripts/run-mutation-check.mjs`, `evaluations/`):

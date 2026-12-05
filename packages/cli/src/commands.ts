@@ -48,6 +48,7 @@ import {
   type NextAction,
   type Styler,
 } from "./output.js";
+import { handleSyncCommand } from "./sync-command.js";
 
 export interface CommandContext {
   readonly args: ParsedCliArgs;
@@ -757,12 +758,7 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
   }
 
   if (command === "sync") {
-    throw new RebadgeError({
-      code: "E_USAGE",
-      message:
-        "Upstream sync subcommands are wired in Phase 6 (`sync init|status|run|radar|abort`).",
-      remediation: "Configure `upstream: { remote, branch }` in `rebadge.jsonc`.",
-    });
+    return handleSyncCommand(ctx);
   }
 
   throw new RebadgeError({

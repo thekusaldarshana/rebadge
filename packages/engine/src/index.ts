@@ -31,6 +31,7 @@ export * from "./render.js";
 export * from "./apply.js";
 export * from "./verify.js";
 export * from "./evaluate.js";
+export * from "./sync.js";
 
 export interface RebrandOptions {
   readonly cwd: string;
