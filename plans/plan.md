@@ -38,8 +38,8 @@ Statuses: `todo` · `active` · `blocked` · `done`. Progress is `done/total` ta
 | [P4 Adapters & advisories](phases/phase-4-adapters-advisories.md) | Ecosystem adapters, `doctor`, warnings catalog | done | 10/10 |
 | [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | blocked | 10/11 |
 | [P6 Upstream sync](phases/phase-6-upstream-sync.md) | `sync` workflow and new-identifier radar | done | 8/8 |
-| [P7 Agent surface](phases/phase-7-agent-surface.md) | JSON contracts, MCP server, skills, agent evals | active | 0/10 |
-| [P8 Hardening & release](phases/phase-8-hardening-release.md) | Docs, security review, perf, 0.1 release. **Gate G2** | todo | 0/10 |
+| [P7 Agent surface](phases/phase-7-agent-surface.md) | JSON contracts, MCP server, skills, agent evals | blocked | 9/10 |
+| [P8 Hardening & release](phases/phase-8-hardening-release.md) | Docs, security review, perf, 0.1 release. **Gate G2** | active | 0/10 |
 
 **Gates** are go/no-go checkpoints, not tasks. G1 (end of P5) decides whether the tool generalises beyond one
 codebase family. G2 (end of P8) decides whether to publish it as open source. Criteria live in the phase files.
@@ -69,6 +69,6 @@ codebase family. G2 (end of P8) decides whether to publish it as open source. Cr
 
 ## Current state (keep to 5 lines)
 
-- Phases 0–4 and 6 done; Phase 5 technical deliverables complete (74/95 tasks done; P5.11 Gate G1 held for Kusal).
-- Phase 6 (`sync init|status|radar|run|abort`, git-trailer recovery, throwaway worktree snapshots, config-drift re-baseline, fork-overlap conflict hotspots) verified with real temporary git-repo tests (49/49 unit tests passing).
-- Next action: **Phase 7 Agent Surface (P7.01–P7.10)** — contract tests, `@rebadge/mcp` server, `skills/rebadge/`, deterministic scripted-agent evaluation.
+- Phases 0–4 and 6 done; Phase 5 and Phase 7 technical deliverables complete (83/95 tasks done; P5.11 Gate G1 and P7.09 manual multi-harness eval held for Kusal).
+- Phase 7 (`@rebadge/mcp` stdio server with 13 tools, 5 resources, 3 prompts; JSON contract v1 freeze; CLI review pagination + `--dry-run` decide + nearest-cluster suggestions; `skills/rebadge/`; `docs/agent-guide.md`; deterministic scripted-agent MCP evaluation 5/5 passed with 0 wrong decisions) verified (59/59 unit tests passing).
+- Next action: **Phase 8 Hardening & Release (P8.01–P8.09)** — threat model & security docs, full user docs set, performance/SBOM/pack dry-run, end-to-end dogfood; hold P8.10 Gate G2 for Kusal.

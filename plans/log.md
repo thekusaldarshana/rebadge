@@ -20,6 +20,18 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-05, Antigravity, P7.01–P7.08, P7.10 (P7.09 held for Kusal)
+
+- Completed Phase 7 Agent Surface technical deliverables (`packages/presets/src/contract.test.ts`, `packages/cli/src/review-commands.ts`, `packages/mcp/`, `skills/rebadge/`, `docs/agent-guide.md`, `packages/testkit/src/agent-eval.test.ts`):
+  - Frozen JSON Contract v1 with 7 compatibility tests ensuring all 6 published `packages/presets/schemas/*.schema.json` files stay in exact lockstep with Zod schemas and preserve v1 required fields.
+  - Added token-cheap paging (`truncated`, `nextCursor`, `next` action), `--dry-run` decision preview, and `E_UNKNOWN_CLUSTER` with nearest-cluster suggestions in CLI (`review-commands.ts`) and MCP.
+  - Built `@rebadge/mcp` stdio server exposing 13 annotated tools (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`), strict `resolveWithinRoot` repo-root sandboxing, mandatory `planHash` on `rebadge_apply`, explicit `needsHumanAdvisories` surfacing, 5 resources (`rebadge://config|decisions|plan|advisories|schemas/config`), and 3 prompts (`rebrand-repo`, `triage-review-queue`, `sync-upstream`), wired into `rebadge mcp`.
+  - Authored universal agent skill pack (`skills/rebadge/SKILL.md` + `references/{judging-clusters,advisory-playbooks,ecosystems}.md`) and `docs/agent-guide.md`.
+  - Built deterministic scripted-agent MCP evaluation (`packages/testkit/src/agent-eval.test.ts`), passing 5/5 corpus fixtures with 0 wrong decisions, 5 tool calls each, < 2.4k estimated tokens per repo, and 100% `needsHuman` advisory surfacing (`evaluations/agent-eval-summary.json`).
+- Decisions: held P7.09 (manual multi-harness real-agent runs) aside for Kusal.
+- Surprises / discrepancies: none.
+- Next: Phase 8 Hardening & Release (`P8.01–P8.09`, holding `P8.10` Gate G2 for Kusal).
+
 ## 2026-12-05, Antigravity, P6.01–P6.08
 
 - Completed Phase 6 Upstream Sync (`packages/engine/src/sync.ts`, `packages/engine/src/sync.test.ts`, `packages/cli/src/sync-command.ts`, `packages/cli/src/args.ts`, `packages/cli/src/commands.ts`):

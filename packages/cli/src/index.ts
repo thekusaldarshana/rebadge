@@ -15,6 +15,7 @@ import {
   type Vcs,
 } from "@rebadge/engine";
 import { ALL_ADAPTERS } from "@rebadge/adapters";
+import { startMcpServer as defaultStartMcpServer } from "@rebadge/mcp";
 import { parseCliArgs } from "./args.js";
 import { dispatchCommand } from "./commands.js";
 import {
@@ -95,7 +96,7 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
       adapters: io.adapters ?? ALL_ADAPTERS,
       reporter,
       styler,
-      ...(io.startMcpServer ? { startMcpServer: io.startMcpServer } : {}),
+      startMcpServer: io.startMcpServer ?? defaultStartMcpServer,
     });
 
     if (jsonMode) {

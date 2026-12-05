@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "1",
+  "mode": "deterministic-scripted-mcp",
+  "fixturesRun": 5,
+  "allSucceeded": true,
+  "totalWrongDecisions": 0,
+  "results": [
+    {
+      "fixture": "pnpm-monorepo",
+      "succeeded": true,
+      "toolCalls": 5,
+      "totalResponseBytes": 7312,
+      "estimatedTokens": 1828,
+      "decisionsRecorded": 0,
+      "wrongDecisions": 0,
+      "needsHumanSurfaced": [],
+      "verifyPassed": true
+    },
+    {
+      "fixture": "nextjs-web-app",
+      "succeeded": true,
+      "toolCalls": 5,
+      "totalResponseBytes": 6418,
+      "estimatedTokens": 1605,
+      "decisionsRecorded": 0,
+      "wrongDecisions": 0,
+      "needsHumanSurfaced": [],
+      "verifyPassed": true
+    },
+    {
+      "fixture": "electron-desktop",
+      "succeeded": true,
+      "toolCalls": 5,
+      "totalResponseBytes": 9538,
+      "estimatedTokens": 2385,
+      "decisionsRecorded": 0,
+      "wrongDecisions": 0,
+      "needsHumanSurfaced": [
+        "bundle-identity",
+        "url-scheme"
+      ],
+      "verifyPassed": true
+    },
+    {
+      "fixture": "expo-mobile",
+      "succeeded": true,
+      "toolCalls": 5,
+      "totalResponseBytes": 8196,
+      "estimatedTokens": 2049,
+      "decisionsRecorded": 0,
+      "wrongDecisions": 0,
+      "needsHumanSurfaced": [
+        "update-feed-and-signing",
+        "url-scheme"
+      ],
+      "verifyPassed": true
+    },
+    {
+      "fixture": "common-word-brand",
+      "succeeded": true,
+      "toolCalls": 5,
+      "totalResponseBytes": 3958,
+      "estimatedTokens": 990,
+      "decisionsRecorded": 0,
+      "wrongDecisions": 0,
+      "needsHumanSurfaced": [],
+      "verifyPassed": true
+    }
+  ]
+}

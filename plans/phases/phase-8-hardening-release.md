@@ -1,6 +1,6 @@
 ---
 title: Phase 8, Hardening and release
-status: todo
+status: active
 updated: 2026-12-05
 ---
 

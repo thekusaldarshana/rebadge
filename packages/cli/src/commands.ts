@@ -11,7 +11,6 @@ import {
 } from "@rebadge/presets";
 import {
   appendAdvisoryAcknowledgement,
-  appendRecordedDecision,
   applyPlan,
   buildPlan,
   DEFAULT_CONFIG_PATH,
@@ -36,18 +35,17 @@ import type { ParsedCliArgs } from "./args.js";
 import {
   AGENT_DOCS_SNIPPET,
   buildSuccessEnvelope,
-  formatClusterDetail,
   formatConfigExplain,
   formatDoctor,
   formatEvaluate,
   formatExplain,
   formatPlanSummary,
-  formatReviewList,
   formatVerify,
   HELP_TEXT,
   type NextAction,
   type Styler,
 } from "./output.js";
+import { handleDecideCommand, handleReviewCommand } from "./review-commands.js";
 import { handleSyncCommand } from "./sync-command.js";
 
 export interface CommandContext {
@@ -69,7 +67,7 @@ export interface CommandOutput {
   readonly rawText?: string;
 }
 
-function buildPlanInput(ctx: CommandContext) {
+export function buildPlanInput(ctx: CommandContext) {
   const { flags } = ctx.args;
   const from =
     flags.from ?? (ctx.args.command === "quick-plan" ? ctx.args.positionals[0] : undefined);
@@ -95,7 +93,7 @@ function buildPlanInput(ctx: CommandContext) {
   };
 }
 
-function planNextActions(res: PlanBuildResult): readonly NextAction[] {
+export function planNextActions(res: PlanBuildResult): readonly NextAction[] {
   const actions: NextAction[] = [];
   if (res.plan.summary.reviewClusters > 0) {
     actions.push({
@@ -407,140 +405,11 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
   }
 
   if (command === "review") {
-    const planRes = await buildPlan(buildPlanInput(ctx));
-    const sub = positionals[0] ?? "list";
-
-    if (sub === "show") {
-      const clusterId = positionals[1];
-      if (!clusterId) {
-        throw new RebadgeError({
-          code: "E_USAGE",
-          message: "Missing cluster ID for `rebadge review show <clusterId>`.",
-          remediation: "Run `rebadge review list` to see open cluster IDs.",
-        });
-      }
-      const cluster = planRes.clusters.find((c) => c.id === clusterId);
-      if (!cluster) {
-        throw new RebadgeError({
-          code: "E_UNKNOWN_CLUSTER",
-          message: `Cluster "${clusterId}" not found in current plan.`,
-          remediation: "Run `rebadge review list` to list current cluster IDs.",
-        });
-      }
-      const next: NextAction[] = [
-        {
-          command: `rebadge decide ${cluster.id} --as ${cluster.explanation.suggestedAction === "rewrite" ? "rewrite" : "protect"} --reason "<why>"`,
-          why: "record a durable decision for this cluster",
-        },
-      ];
-      return {
-        exitCode: EXIT_CODES.SUCCESS,
-        envelope: buildSuccessEnvelope("review.show", { cluster }, next, planRes.warnings),
-        humanText: formatClusterDetail(cluster, next, s),
-      };
-    }
-
-    // Default: review list with pagination (--limit, --cursor)
-    const open = planRes.openReviewClusters;
-    const offset = flags.cursor ? Math.max(0, Number.parseInt(flags.cursor, 10) || 0) : 0;
-    const limit = flags.limit ?? 25;
-    const page = open.slice(offset, offset + limit);
-    const nextCursor = offset + limit < open.length ? String(offset + limit) : null;
-
-    const next: NextAction[] =
-      page.length > 0
-        ? [
-            {
-              command: `rebadge review show ${page[0]?.id ?? "<id>"}`,
-              why: "inspect sample occurrences and consequences",
-            },
-          ]
-        : [
-            {
-              command: `rebadge apply --plan-hash ${planRes.plan.planHash}`,
-              why: "apply the plan (0 open review clusters)",
-            },
-          ];
-
-    return {
-      exitCode: EXIT_CODES.SUCCESS,
-      envelope: buildSuccessEnvelope(
-        "review.list",
-        {
-          total: open.length,
-          offset,
-          limit,
-          nextCursor,
-          clusters: page,
-        },
-        next,
-        planRes.warnings,
-      ),
-      humanText: formatReviewList(page, open.length, next, s),
-    };
+    return handleReviewCommand(ctx);
   }
 
   if (command === "decide") {
-    const clusterId = positionals[0];
-    const action = flags.as;
-    if (action !== "protect" && action !== "rewrite") {
-      throw new RebadgeError({
-        code: "E_USAGE",
-        message: `Missing or invalid \`--as\` action ("${action ?? ""}").`,
-        remediation: 'Pass `--as protect` or `--as rewrite` with `--reason "<why>"`.',
-      });
-    }
-    if (!flags.reason) {
-      throw new RebadgeError({
-        code: "E_USAGE",
-        message: "Missing `--reason` for `rebadge decide`.",
-        remediation: 'Provide a short rationale via `--reason "<why>"`.',
-      });
-    }
-    if (!clusterId && !flags.pattern && !flags.surface && !flags.path) {
-      throw new RebadgeError({
-        code: "E_USAGE",
-        message:
-          "Must specify either a `<clusterId>` or pattern selectors (`--pattern`, `--surface`, `--path`).",
-        remediation: 'Run `rebadge decide <clusterId> --as protect --reason "<why>"`.',
-      });
-    }
-
-    const matchObj =
-      flags.pattern || flags.surface || flags.path
-        ? {
-            ...(flags.pattern ? { pattern: flags.pattern } : {}),
-            ...(flags.surface ? { surface: flags.surface } : {}),
-            ...(flags.path ? { path: flags.path } : {}),
-          }
-        : undefined;
-
-    await appendRecordedDecision(ctx.vfs, {
-      ...(clusterId ? { cluster: clusterId } : {}),
-      ...(matchObj ? { match: matchObj } : {}),
-      action,
-      reason: flags.reason,
-      by: flags.by ?? "user",
-    });
-
-    const planRes = await buildPlan(buildPlanInput(ctx));
-    const next = planNextActions(planRes);
-    const label = clusterId ?? JSON.stringify(matchObj);
-
-    return {
-      exitCode: EXIT_CODES.SUCCESS,
-      envelope: buildSuccessEnvelope(
-        "decide",
-        {
-          recorded: { cluster: clusterId, match: matchObj, action, reason: flags.reason },
-          remainingOpenClusters: planRes.openReviewClusters.length,
-          planHash: planRes.plan.planHash,
-        },
-        next,
-        planRes.warnings,
-      ),
-      humanText: `Recorded decision (${action}) for ${label}. Remaining open review clusters: ${planRes.openReviewClusters.length}.\n`,
-    };
+    return handleDecideCommand(ctx);
   }
 
   if (command === "apply") {
