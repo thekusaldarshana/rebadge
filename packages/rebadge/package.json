@@ -1,0 +1,53 @@
+{
+  "name": "rebadge",
+  "version": "0.1.0",
+  "description": "Rebrand cloned third-party codebases safely, deterministically, and keep forks in sync with upstream",
+  "keywords": [
+    "cli",
+    "codemod",
+    "fork",
+    "mcp",
+    "rebadge",
+    "rebrand",
+    "upstream-sync",
+    "white-label"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thekusaldarshana/rebadge.git",
+    "directory": "packages/rebadge"
+  },
+  "bin": {
+    "rebadge": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rebadge/adapters": "workspace:*",
+    "@rebadge/cli": "workspace:*",
+    "@rebadge/core": "workspace:*",
+    "@rebadge/engine": "workspace:*",
+    "@rebadge/mcp": "workspace:*",
+    "@rebadge/presets": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

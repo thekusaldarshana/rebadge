@@ -1,0 +1,39 @@
+{
+  "name": "@rebadge/adapters",
+  "version": "0.1.0",
+  "description": "Ecosystem adapters for rebadge (Node, Electron, Expo/RN, Docker, GitHub Actions)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thekusaldarshana/rebadge.git",
+    "directory": "packages/adapters"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rebadge/core": "workspace:*",
+    "@rebadge/engine": "workspace:*",
+    "@rebadge/presets": "workspace:*",
+    "jsonc-parser": "^3.3.1",
+    "yaml": "^2.9.1"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

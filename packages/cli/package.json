@@ -1,0 +1,43 @@
+{
+  "name": "@rebadge/cli",
+  "version": "0.1.0",
+  "description": "CLI and DX shell for rebadge",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thekusaldarshana/rebadge.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "rebadge": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rebadge/adapters": "workspace:*",
+    "@rebadge/core": "workspace:*",
+    "@rebadge/engine": "workspace:*",
+    "@rebadge/mcp": "workspace:*",
+    "@rebadge/presets": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@rebadge/engine",
+  "version": "0.1.0",
+  "description": "I/O pipeline for rebadge: virtual FS, VCS, inventory, scan, plan artifact, transactional apply, undo, verify, sync",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thekusaldarshana/rebadge.git",
+    "directory": "packages/engine"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rebadge/core": "workspace:*",
+    "@rebadge/presets": "workspace:*",
+    "jsonc-parser": "^3.3.1",
+    "picomatch": "^4.0.7",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

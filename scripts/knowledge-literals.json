@@ -1,0 +1,80 @@
+{
+  "description": "Catalog of knowledge literals forbidden inside pure logic (packages/core/src). Knowledge must live in packages/presets/data instead.",
+  "forbiddenInCore": [
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+    "CHANGELOG.md",
+    "node_modules",
+    "pnpm-lock.yaml",
+    "package-lock.json",
+    "yarn.lock",
+    ".md",
+    ".png",
+    ".jpg",
+    ".woff2",
+    ".ico",
+    "electron-builder",
+    "AndroidManifest.xml",
+    "Info.plist",
+    "Dockerfile"
+  ],
+  "forbiddenNodeModulesInCore": [
+    "fs",
+    "node:fs",
+    "node:fs/promises",
+    "path",
+    "node:path",
+    "os",
+    "node:os",
+    "process",
+    "node:process",
+    "child_process",
+    "node:child_process",
+    "net",
+    "node:net",
+    "http",
+    "node:http",
+    "https",
+    "node:https",
+    "worker_threads",
+    "node:worker_threads"
+  ],
+  "forbiddenNodeModulesInAdapters": [
+    "fs",
+    "node:fs",
+    "node:fs/promises",
+    "child_process",
+    "node:child_process"
+  ],
+  "allowedPackageDependencies": {
+    "core": [],
+    "presets": ["@rebadge/core"],
+    "engine": ["@rebadge/core", "@rebadge/presets"],
+    "adapters": ["@rebadge/core", "@rebadge/presets", "@rebadge/engine"],
+    "mcp": ["@rebadge/core", "@rebadge/presets", "@rebadge/engine", "@rebadge/adapters"],
+    "cli": [
+      "@rebadge/core",
+      "@rebadge/presets",
+      "@rebadge/engine",
+      "@rebadge/adapters",
+      "@rebadge/mcp"
+    ],
+    "rebadge": [
+      "@rebadge/core",
+      "@rebadge/presets",
+      "@rebadge/engine",
+      "@rebadge/adapters",
+      "@rebadge/cli",
+      "@rebadge/mcp"
+    ],
+    "testkit": [
+      "@rebadge/core",
+      "@rebadge/presets",
+      "@rebadge/engine",
+      "@rebadge/adapters",
+      "@rebadge/cli",
+      "@rebadge/mcp"
+    ]
+  },
+  "maxFileLines": 800
+}
