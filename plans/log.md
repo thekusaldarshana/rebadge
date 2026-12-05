@@ -20,6 +20,17 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-05, Antigravity, P2.01–P2.12
+
+- Completed Phase 2 Engine & I/O (`packages/engine`) plus data catalogs and Zod v4 schemas in `packages/presets`:
+  - Ports & fakes (`ports.ts`, `path-safety.ts`, `vfs.ts`, `vcs.ts`): `NodeFileSystem` (root confinement, symlink escape rejection, atomic writes), `MemoryFileSystem` (fault injection + case-insensitive simulation), `OverlayFileSystem` (copy-on-write), `GitVcs` (args-array only, never shell), `FakeVcs`, `NodeProcessPort`, clocks, reporters.
+  - Inventory (`inventory.ts`): git `ls-files -z` / walk, `.gitattributes`, binary sniffing, UTF-8/UTF-8-BOM/UTF-16LE/UTF-16BE/CRLF detection, generated/minified/lockfile classification, limits.
+  - Config & advisories (`config.ts`, `advisory-engine.ts`): JSONC parsing & comment-preserving editing via `jsonc-parser`, automatic old-brand detection, 17-entry advisory evaluation with acknowledgements.
+  - Pipeline (`plan.ts`, `render.ts`, `apply.ts`, `verify.ts`, `evaluate.ts`, `index.ts`): deterministic `PlanArtifact`, unified diff & markdown renderers, transactional apply with drift checks (I13), BOM/EOL/UTF-16/mode preservation (I8), deepest-first + case-safe renames (I9), full fault-injection rollback (I15), byte-identical undo ledger (I12), opt-in regenerate (I14) and oracle runner, non-destructive overlay `evaluateRepo`, and programmatic `rebrand()` API.
+- Decisions: single-threaded deterministic engine beats 3k-file budget by ~3.7× (540.1 ms vs 2,000 ms), so no worker pool is needed; added `rebadge.jsonc` and `rebadge.plan.json` to `BASE_PRESET.ignoreGlobs` so rebadge never rewrites its own config.
+- Verified: `pnpm check && pnpm bench` green (32/32 tests, 0 lint warnings, 3k-file plan 540.1 ms, apply 32.8 ms, undo 2.7 ms, RSS 216.1 MB).
+- Next: Phase 3 Config, Presets & CLI (`packages/cli`, `packages/rebadge`, P3.01–P3.12).
+
 ## 2026-12-05, Antigravity, P1.01–P1.11
 
 - Completed Phase 1 Domain core (`packages/core`): pure SHA-256 & canonical JSON (`hash.ts`), typed errors & exit codes (`errors.ts`), ReDoS-safe glob matcher (`glob.ts`), Unicode lossless identifier tokenizer (`tokenizer.ts`), Name model & forms (`name.ts`), leftmost-longest word-aligned Trie matcher with single-word style disambiguation (`matcher.ts`), style-preserving substitution & self-overlap detection (`substitute.ts`), Occurrence model (`occurrence.ts`), O(1)-window ReDoS-safe syntactic context classifiers (`classifier.ts`), data-driven surface catalog assignment (`surface.ts`), specificity policy engine with overlap lint & ReDoS validation (`policy.ts`), clustering & durable decision matching (`cluster.ts`), and `rewriteText` façade + pure invariant checks (`rewrite.ts`).

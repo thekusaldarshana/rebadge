@@ -33,8 +33,8 @@ Statuses: `todo` · `active` · `blocked` · `done`. Progress is `done/total` ta
 | --- | --- | --- | --- |
 | [P0 Foundations](phases/phase-0-foundations.md) | Name, repo, tooling, standards, CI, plan hygiene automation | done | 11/11 |
 | [P1 Domain core](phases/phase-1-domain-core.md) | Pure model: names, tokenizer, matcher, occurrences, policy | done | 11/11 |
-| [P2 Engine & I/O](phases/phase-2-engine-io.md) | Inventory, scan, plan artifact, transactional apply, undo, verify | active | 0/12 |
-| [P3 Config, presets & CLI](phases/phase-3-config-cli.md) | Config schema, presets, `init`, review queue, reports | todo | 0/12 |
+| [P2 Engine & I/O](phases/phase-2-engine-io.md) | Inventory, scan, plan artifact, transactional apply, undo, verify | done | 12/12 |
+| [P3 Config, presets & CLI](phases/phase-3-config-cli.md) | Config schema, presets, `init`, review queue, reports | active | 0/12 |
 | [P4 Adapters & advisories](phases/phase-4-adapters-advisories.md) | Ecosystem adapters, `doctor`, warnings catalog | todo | 0/10 |
 | [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | todo | 0/11 |
 | [P6 Upstream sync](phases/phase-6-upstream-sync.md) | `sync` workflow and new-identifier radar | todo | 0/8 |
@@ -69,6 +69,7 @@ codebase family. G2 (end of P8) decides whether to publish it as open source. Cr
 
 ## Current state (keep to 5 lines)
 
-- Phase 0 (11/11) and Phase 1 Domain Core (11/11) complete; 20/20 unit + fast-check property tests pass, pure-core boundary lint green.
-- Zero-dependency Trie matcher benchmarks at 42.4 MB/s (235.7 ms on 10 MB synthetic text, budget 1,500 ms).
-- Next action: **Phase 2 Engine & I/O (P2.01–P2.12)** in `packages/engine` (plus data catalogs in `packages/presets`).
+- Phase 0 (11/11), Phase 1 Domain Core (11/11), and Phase 2 Engine & I/O (12/12) complete; 32/32 tests pass.
+- 3k-file synthetic repo benchmark: plan 540.1 ms (< 2s), apply 32.8 ms (< 3s), undo 2.7 ms, RSS 216.1 MB (< 250 MB).
+- `@rebadge/presets` Zod v4 schemas, base + 8 ecosystem presets, and 17-entry advisory catalog are live and tested.
+- Next action: **Phase 3 Config, Presets & CLI (P3.01–P3.12)** in `packages/cli` and `packages/rebadge`.
