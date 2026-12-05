@@ -35,8 +35,8 @@ Statuses: `todo` · `active` · `blocked` · `done`. Progress is `done/total` ta
 | [P1 Domain core](phases/phase-1-domain-core.md) | Pure model: names, tokenizer, matcher, occurrences, policy | done | 11/11 |
 | [P2 Engine & I/O](phases/phase-2-engine-io.md) | Inventory, scan, plan artifact, transactional apply, undo, verify | done | 12/12 |
 | [P3 Config, presets & CLI](phases/phase-3-config-cli.md) | Config schema, presets, `init`, review queue, reports | done | 12/12 |
-| [P4 Adapters & advisories](phases/phase-4-adapters-advisories.md) | Ecosystem adapters, `doctor`, warnings catalog | active | 0/10 |
-| [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | todo | 0/11 |
+| [P4 Adapters & advisories](phases/phase-4-adapters-advisories.md) | Ecosystem adapters, `doctor`, warnings catalog | done | 10/10 |
+| [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | active | 0/11 |
 | [P6 Upstream sync](phases/phase-6-upstream-sync.md) | `sync` workflow and new-identifier radar | todo | 0/8 |
 | [P7 Agent surface](phases/phase-7-agent-surface.md) | JSON contracts, MCP server, skills, agent evals | todo | 0/10 |
 | [P8 Hardening & release](phases/phase-8-hardening-release.md) | Docs, security review, perf, 0.1 release. **Gate G2** | todo | 0/10 |
@@ -69,7 +69,6 @@ codebase family. G2 (end of P8) decides whether to publish it as open source. Cr
 
 ## Current state (keep to 5 lines)
 
-- Phases 0–3 complete (46/95 tasks done); 36/36 unit + integration tests pass across core, presets, engine, CLI, and hygiene.
-- Full `rebadge` CLI live: zero-config preview, `init`, `scan`, `doctor [ack]`, `plan`, `review`, `decide`, `apply`, `verify`, `undo`, `explain`, `config explain`, `evaluate`, `schema`, `agent-docs`, with v1 JSON envelopes and exit codes 0–6.
-- Published draft-2020-12 JSON Schemas in `packages/presets/schemas/` and added proposed ADRs 0007 & 0008.
-- Next action: **Phase 4 Adapters & Advisories (P4.01–P4.10)** in `packages/adapters`.
+- Phases 0–4 complete (56/95 tasks done); 42/42 unit + integration tests pass across core, presets, engine, adapters, CLI, and hygiene.
+- All five ecosystem adapters (`node`, `electron`, `expo`, `docker`, `github-actions`) wired into CLI by default; `rebadge doctor` runs configless on any repo with surface maps, adapters, SVG/binary/generated/license advisories, and exit code 6 on open action advisories.
+- Next action: **Phase 5 Conformance & Evaluation (P5.01–P5.11)** in `packages/testkit` (Gate G1 sign-off held for Kusal).

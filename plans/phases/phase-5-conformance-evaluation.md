@@ -1,6 +1,6 @@
 ---
 title: Phase 5, Conformance and evaluation
-status: todo
+status: active
 updated: 2026-12-05
 ---
 

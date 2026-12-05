@@ -236,4 +236,23 @@ describe("@rebadge/cli", () => {
     expect(docs.exitCode).toBe(EXIT_CODES.SUCCESS);
     expect(docs.stdout).toContain("mcpServers");
   });
+
+  it("runs doctor without config on any repo, returning surfaceMap, adapters, and exit code 6 on open action advisories (P4.09)", async () => {
+    const { vfs, vcs } = await seedFixtureRepo();
+    const res = await execCli(["doctor", "--json"], { vfs, vcs, isTty: false });
+    expect(res.exitCode).toBe(EXIT_CODES.ACTION_ADVISORIES);
+    const env = JsonEnvelopeSchema.parse(JSON.parse(res.stdout));
+    expect(env.ok).toBe(true);
+    expect(env.kind).toBe("doctor");
+    const data = env.data as {
+      configUsed: boolean;
+      openActionCount: number;
+      surfaceMap: Record<string, number>;
+      adapters: { adapterId: string }[];
+    };
+    expect(data.configUsed).toBe(false);
+    expect(data.openActionCount).toBeGreaterThan(0);
+    expect(data.surfaceMap["runtime-state-path"]).toBeGreaterThan(0);
+    expect(data.adapters.some((a) => a.adapterId === "node")).toBe(true);
+  });
 });

@@ -14,6 +14,7 @@ import {
   type Reporter,
   type Vcs,
 } from "@rebadge/engine";
+import { ALL_ADAPTERS } from "@rebadge/adapters";
 import { parseCliArgs } from "./args.js";
 import { dispatchCommand } from "./commands.js";
 import {
@@ -91,7 +92,7 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
       vfs,
       vcs,
       proc,
-      adapters: io.adapters ?? [],
+      adapters: io.adapters ?? ALL_ADAPTERS,
       reporter,
       styler,
       ...(io.startMcpServer ? { startMcpServer: io.startMcpServer } : {}),

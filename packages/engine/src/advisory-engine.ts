@@ -131,6 +131,30 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
           });
         }
       }
+      // Flag any SVG file containing brand occurrences (rewritten as text AND needs visual review)
+      for (const occ of input.occurrences) {
+        if (occ.where.file.toLowerCase().endsWith(".svg")) {
+          evidence.push({
+            file: occ.where.file,
+            line: occ.where.line,
+            snippet: `SVG text match ("${occ.matched.text}") — review visual layout/kerning`,
+            occurrenceIds: [occ.id],
+          });
+        }
+      }
+    }
+
+    if (entry.id === "generated-files") {
+      for (const item of input.inventory) {
+        if (item.isGenerated || item.skipReason === "generated" || item.skipReason === "minified") {
+          evidence.push({
+            file: item.path,
+            line: 0,
+            snippet: `Skipped ${item.skipReason ?? "generated"} file (${item.size} bytes)`,
+            occurrenceIds: [],
+          });
+        }
+      }
     }
 
     if (entry.triggerOnRegenerate && input.regenerateSteps.length > 0) {

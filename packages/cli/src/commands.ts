@@ -351,9 +351,31 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
       };
     }
 
-    const planRes = await buildPlan(buildPlanInput(ctx));
+    const configPath = flags.config ?? DEFAULT_CONFIG_PATH;
+    const hasConfig = await ctx.vfs.exists(configPath);
+    let planInput = buildPlanInput(ctx);
+    if (!hasConfig && !flags.from && !flags.to) {
+      const detected = await detectOldBrand(ctx.vfs);
+      const inferredFrom = detected[0]?.name ?? "RebadgePlaceholderBrand";
+      const inferredTo = `${inferredFrom} Next`;
+      planInput = {
+        ...planInput,
+        cliOverrides: {
+          from: inferredFrom,
+          to: inferredTo,
+          ...(flags.presets ? { presets: flags.presets } : {}),
+        },
+      };
+    }
+
+    const planRes = await buildPlan(planInput);
     const advisories = planRes.plan.advisories;
     const openAction = advisories.filter((a) => a.severity === "action" && a.status === "open");
+    const surfaceMap: Record<string, number> = {};
+    for (const occ of planRes.occurrences) {
+      surfaceMap[occ.surface] = (surfaceMap[occ.surface] ?? 0) + 1;
+    }
+
     const next: NextAction[] =
       openAction.length > 0
         ? [
@@ -372,6 +394,9 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
           advisories,
           openActionCount: openAction.length,
           staleDecisions: planRes.staleDecisions,
+          surfaceMap,
+          adapters: planRes.adapterDetections,
+          configUsed: hasConfig,
         },
         next,
         planRes.warnings,

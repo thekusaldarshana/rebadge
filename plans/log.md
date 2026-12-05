@@ -20,6 +20,16 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-05, Antigravity, P4.01–P4.10
+
+- Completed Phase 4 Ecosystem Adapters & Advisories (`packages/adapters`, `packages/engine/src/advisory-engine.ts`, `packages/cli`):
+  - Implemented all five VFS-only adapters: `node` (manifest fields, workspace scope consistency, external dep review, author protection, lockfile freshness check), `electron` (`appId`/`productName`/`artifactName`/`protocols`/`publish`, `bundle-identity`/`url-scheme`/`update-feed-and-signing` signals), `expo` (`app.json`, `eas.json` external `projectId` protection, native manifest surface hints), `docker` (Dockerfile & docker-compose YAML with external registry image review), and `github-actions` (`${{ secrets.* }}`/`${{ vars.* }}` strict review routing + `ci-secrets-and-vars` signals).
+  - Wired `ALL_ADAPTERS` by default into `@rebadge/cli`, enabled configless `rebadge doctor` with brand surface map and adapter detections, and ensured SVG wordmarks are both rewritten and flagged under `binary-brand-assets` plus `generated-files` and `license-and-attribution` advisories.
+  - Added 6 new adapter & configless `doctor` tests (42/42 tests passing).
+- Decisions: uses `jsonc-parser` and `yaml` AST/offset ranges per [ADR-0008](decisions/ADR-0008-format-preserving-parsers.md).
+- Surprises / discrepancies: none.
+- Next: Phase 5 Conformance & Evaluation (`packages/testkit`, P5.01–P5.11).
+
 ## 2026-12-05, Antigravity, P3.01–P3.12
 
 - Completed Phase 3 Config, Presets & CLI (`packages/cli`, `packages/rebadge`, `packages/presets/schemas`):
