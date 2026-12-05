@@ -1,4 +1,5 @@
 #!/usr/bin/env node
-import { CLI_VERSION } from "@rebadge/cli";
+import { runCli } from "@rebadge/cli";
 
-process.stdout.write(`rebadge ${CLI_VERSION}\n`);
+const code = await runCli(process.argv.slice(2));
+process.exitCode = code;

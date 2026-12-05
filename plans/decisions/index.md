@@ -18,6 +18,8 @@ Only Kusal accepts ADRs that are SIGNIFICANT under the Maintainer Protocol (all 
 | [0004](ADR-0004-plan-artifact.md) | Plan artifact: deterministic, hash-anchored, apply only from a plan | proposed |
 | [0005](ADR-0005-declarative-config-only.md) | Declarative config only; no executable config | proposed |
 | [0006](ADR-0006-plans-as-executable-state.md) | Plans are executable state, linted in CI | proposed |
+| [0007](ADR-0007-zod-schema-library.md) | Schema validation and JSON Schema generation with Zod v4 | proposed |
+| [0008](ADR-0008-format-preserving-parsers.md) | Format-preserving structured file editing with jsonc-parser and yaml | proposed |
 
 Template for new ADRs:
 

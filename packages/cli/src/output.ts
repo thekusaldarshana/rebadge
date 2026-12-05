@@ -1,0 +1,463 @@
+/**
+ * CLI output contract: JSON envelope v1, exit code mapping, NO_COLOR/non-TTY styling,
+ * terminal sanitization, and progressive-disclosure human formatters (P3.05, P3.11).
+ */
+import {
+  EXIT_CODES,
+  RebadgeError,
+  sanitizeTerminalText,
+  type Cluster,
+  type ExitCode,
+  type RebadgeErrorCode,
+} from "@rebadge/core";
+import {
+  JsonEnvelopeSchema,
+  type Advisory,
+  type JsonEnvelope,
+  type Scorecard,
+} from "@rebadge/presets";
+import {
+  TOOL_VERSION,
+  type ExplainTargetResult,
+  type PlanBuildResult,
+  type ResolvedConfig,
+  type VerifyResult,
+} from "@rebadge/engine";
+
+export interface NextAction {
+  readonly command: string;
+  readonly why: string;
+}
+
+export interface Styler {
+  readonly enabled: boolean;
+  bold(s: string): string;
+  dim(s: string): string;
+  green(s: string): string;
+  yellow(s: string): string;
+  red(s: string): string;
+  cyan(s: string): string;
+}
+
+export function createStyler(enabled: boolean): Styler {
+  const wrap = (code: string) => (s: string) => (enabled ? `\x1b[${code}m${s}\x1b[0m` : s);
+  return {
+    enabled,
+    bold: wrap("1"),
+    dim: wrap("2"),
+    green: wrap("32"),
+    yellow: wrap("33"),
+    red: wrap("31"),
+    cyan: wrap("36"),
+  };
+}
+
+export function errorCodeToExitCode(code: RebadgeErrorCode): ExitCode {
+  switch (code) {
+    case "E_REVIEW_REQUIRED":
+      return EXIT_CODES.REVIEW_REQUIRED;
+    case "E_VERIFY_FAILED":
+      return EXIT_CODES.VERIFICATION_FAILED;
+    case "E_PLAN_DRIFT":
+      return EXIT_CODES.PLAN_DRIFT;
+    case "E_ACTION_ADVISORIES":
+      return EXIT_CODES.ACTION_ADVISORIES;
+    case "E_INVALID_NAME":
+    case "E_DUPLICATE_ALIAS":
+    case "E_SELF_OVERLAP":
+    case "E_UNSAFE_REGEX":
+    case "E_AMBIGUOUS_POLICY":
+    case "E_CONFIG_INVALID":
+    case "E_CONFIG_NOT_FOUND":
+    case "E_PRESET_NOT_FOUND":
+    case "E_PLAN_NOT_FOUND":
+    case "E_PLAN_INVALID":
+    case "E_DIRTY_WORKTREE":
+    case "E_PATH_ESCAPE":
+    case "E_RENAME_COLLISION":
+    case "E_UNKNOWN_CLUSTER":
+    case "E_USAGE":
+      return EXIT_CODES.USAGE_OR_CONFIG;
+    case "E_APPLY_FAILED":
+    case "E_UNDO_FAILED":
+    case "E_SYNC_FAILED":
+    case "E_INTERNAL":
+      return EXIT_CODES.UNEXPECTED_ERROR;
+  }
+}
+
+export function buildSuccessEnvelope<T>(
+  kind: string,
+  data: T,
+  next: readonly NextAction[],
+  warnings: readonly string[] = [],
+): JsonEnvelope<T> {
+  const raw = {
+    schemaVersion: "1" as const,
+    tool: { name: "rebadge" as const, version: TOOL_VERSION },
+    ok: true,
+    kind,
+    data,
+    next: [...next],
+    warnings: [...warnings],
+    error: null,
+  };
+  JsonEnvelopeSchema.parse(raw);
+  return raw;
+}
+
+export function buildErrorEnvelope(
+  kind: string,
+  err: RebadgeError,
+  next: readonly NextAction[] = [],
+  warnings: readonly string[] = [],
+): JsonEnvelope<null> {
+  const raw = {
+    schemaVersion: "1" as const,
+    tool: { name: "rebadge" as const, version: TOOL_VERSION },
+    ok: false,
+    kind,
+    data: null,
+    next: [...next],
+    warnings: [...warnings],
+    error: {
+      code: err.code,
+      message: err.message,
+      remediation: err.remediation,
+      retryable: err.retryable,
+      docsAnchor: err.docsAnchor,
+    },
+  };
+  JsonEnvelopeSchema.parse(raw);
+  return raw;
+}
+
+function appendNextLines(lines: string[], next: readonly NextAction[], s: Styler): void {
+  if (next.length === 0) return;
+  lines.push("");
+  for (const item of next) {
+    lines.push(`${s.bold("next:")} ${s.cyan(item.command)}  ${s.dim(`# ${item.why}`)}`);
+  }
+}
+
+export function formatPlanSummary(
+  result: PlanBuildResult,
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const { plan, resolvedConfig, adapterDetections } = result;
+  const lines: string[] = [];
+  lines.push(
+    `${s.bold("rebadge")} ${TOOL_VERSION}  ·  plan ${s.cyan(plan.planHash)}  ·  ${plan.summary.filesScanned} files scanned`,
+  );
+  lines.push("");
+  if (adapterDetections.length > 0) {
+    lines.push(
+      `  ${s.dim("Detected")}      ${adapterDetections.map((a) => a.adapterId).join(" · ")}`,
+    );
+  }
+  lines.push(
+    `  ${s.dim("Brand")}         ${sanitizeTerminalText(resolvedConfig.from.name.display)} → ${s.bold(sanitizeTerminalText(resolvedConfig.to.name.display))}`,
+  );
+  lines.push(
+    `  ${s.dim("Will rewrite")}  ${s.green(String(plan.summary.rewrites))} occurrences in ${plan.summary.filesChanged} files · rename ${plan.summary.renames} paths`,
+  );
+  lines.push(`  ${s.dim("Protected")}     ${plan.summary.protected} spans`);
+  if (plan.summary.reviewClusters > 0) {
+    lines.push(
+      `  ${s.dim("Needs you")}     ${s.yellow(`${plan.summary.reviewClusters} clusters`)} (${plan.summary.review} occurrences)  → rebadge review`,
+    );
+  } else {
+    lines.push(`  ${s.dim("Needs you")}     ${s.green("0 clusters")}`);
+  }
+  if (plan.summary.actionAdvisories > 0) {
+    lines.push(
+      `  ${s.dim("Heads up")}      ${s.yellow(`${plan.summary.actionAdvisories} action advisories`)}  → rebadge doctor`,
+    );
+  }
+  if (plan.regenerate.length > 0) {
+    lines.push(
+      `  ${s.dim("Regenerate")}    ${plan.regenerate.length} lockfile(s) (opt-in via --regenerate)`,
+    );
+  }
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatReviewList(
+  clusters: readonly Cluster[],
+  totalCount: number,
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const lines: string[] = [];
+  if (clusters.length === 0) {
+    lines.push(s.green("No open review clusters."));
+    appendNextLines(lines, next, s);
+    return `${lines.join("\n")}\n`;
+  }
+  lines.push(
+    `${s.bold("Open review clusters")} (${clusters.length} shown of ${totalCount} total):`,
+  );
+  lines.push("");
+  for (const c of clusters) {
+    lines.push(
+      `  ${s.cyan(c.id)}  [${c.surface}]  ${c.occurrenceIds.length}x in ${c.files.length} file(s)  ${s.bold(sanitizeTerminalText(c.matchedText))}`,
+    );
+    lines.push(
+      `    ${s.dim("Suggestion:")} ${c.explanation.suggestedAction} (${Math.round(c.explanation.confidence * 100)}%) — ${sanitizeTerminalText(c.explanation.summary)}`,
+    );
+  }
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatClusterDetail(
+  cluster: Cluster,
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const lines: string[] = [];
+  lines.push(
+    `${s.bold("Cluster")} ${s.cyan(cluster.id)}  [${cluster.surface}]  action=${cluster.action}`,
+  );
+  lines.push(`  Matched:     ${sanitizeTerminalText(cluster.matchedText)}`);
+  lines.push(`  Pattern:     ${sanitizeTerminalText(cluster.normalizedPattern)}`);
+  lines.push(
+    `  Count:       ${cluster.occurrenceIds.length} occurrence(s) in ${cluster.files.length} file(s)`,
+  );
+  lines.push(
+    `  Suggestion:  ${cluster.explanation.suggestedAction} (confidence ${Math.round(cluster.explanation.confidence * 100)}%, cue: ${cluster.explanation.ownershipCue})`,
+  );
+  lines.push(`  Summary:     ${sanitizeTerminalText(cluster.explanation.summary)}`);
+  lines.push(`  If wrong:    ${sanitizeTerminalText(cluster.explanation.consequenceIfWrong)}`);
+  lines.push("");
+  lines.push("  Sample occurrences:");
+  for (const sample of cluster.sampleSnippets) {
+    lines.push(
+      `    ${s.dim(`${sample.file}:${sample.line}`)}  ${sanitizeTerminalText(sample.snippet)}`,
+    );
+  }
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatDoctor(
+  advisories: readonly Advisory[],
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const lines: string[] = [];
+  if (advisories.length === 0) {
+    lines.push(s.green("Doctor: no advisories detected."));
+    appendNextLines(lines, next, s);
+    return `${lines.join("\n")}\n`;
+  }
+  lines.push(`${s.bold("Advisories")} (${advisories.length}):`);
+  lines.push("");
+  for (const a of advisories) {
+    const sevBadge =
+      a.severity === "action"
+        ? s.red("[ACTION]")
+        : a.severity === "warn"
+          ? s.yellow("[WARN]  ")
+          : s.dim("[INFO]  ");
+    const humanTag = a.needsHuman ? s.yellow(" [needs-human]") : "";
+    const statusTag = a.status === "acknowledged" ? s.green(" (acknowledged)") : "";
+    lines.push(`  ${sevBadge} ${s.bold(a.id)}${humanTag}${statusTag} — ${a.title}`);
+    lines.push(`    ${sanitizeTerminalText(a.summary)}`);
+    lines.push(`    ${s.dim("Why:")} ${sanitizeTerminalText(a.why)}`);
+    for (const ev of a.evidence.slice(0, 3)) {
+      lines.push(
+        `    ${s.dim(`${ev.file}${ev.line > 0 ? `:${ev.line}` : ""}`)}  ${sanitizeTerminalText(ev.snippet)}`,
+      );
+    }
+    for (const rem of a.remediation.slice(0, 2)) {
+      lines.push(`    ${s.cyan("Fix:")} ${sanitizeTerminalText(rem.step)}`);
+    }
+  }
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatVerify(verify: VerifyResult, next: readonly NextAction[], s: Styler): string {
+  const lines: string[] = [];
+  const badge = verify.ok ? s.green("PASS") : s.red("FAIL");
+  lines.push(`${s.bold("Verify:")} ${badge}`);
+  lines.push(`  Leftovers:          ${verify.leftovers.length}`);
+  lines.push(`  Idempotent:         ${verify.idempotent ? "yes" : "no"}`);
+  lines.push(`  Open review:        ${verify.openReviewCount}`);
+  lines.push(`  Action advisories:  ${verify.actionAdvisoryCount}`);
+  if (verify.adapterChecks.length > 0) {
+    lines.push(
+      `  Adapter checks:     ${verify.adapterChecks.filter((c) => c.passed).length}/${verify.adapterChecks.length} passed`,
+    );
+  }
+  if (verify.oracle.ran) {
+    lines.push(
+      `  Oracle:             ${verify.oracle.passed ? s.green("PASS") : s.red("FAIL")} (${verify.oracle.durationMs} ms)`,
+    );
+  }
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatExplain(
+  result: ExplainTargetResult,
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const lines: string[] = [];
+  if (result.kind === "not-found") {
+    lines.push(
+      s.yellow(`No occurrences or cluster found for "${sanitizeTerminalText(result.target)}".`),
+    );
+    appendNextLines(lines, next, s);
+    return `${lines.join("\n")}\n`;
+  }
+  lines.push(
+    `${s.bold("Explain")} (${result.kind}): ${s.cyan(sanitizeTerminalText(result.target))}`,
+  );
+  if (result.cluster) {
+    lines.push(
+      `  Cluster ${result.cluster.id} [${result.cluster.surface}] → ${result.cluster.action}`,
+    );
+  }
+  for (const item of result.occurrences.slice(0, 10)) {
+    const o = item.occurrence;
+    lines.push("");
+    lines.push(
+      `  ${s.cyan(o.id)}  ${o.where.file}:${o.where.line}:${o.where.column}  "${sanitizeTerminalText(o.matched.text)}" → "${sanitizeTerminalText(o.matched.replacement)}"`,
+    );
+    lines.push(
+      `    Surface: ${o.surface}  Role: ${o.context.role}  Decision: ${s.bold(o.decision?.action ?? "review")} (${o.decision?.source.kind ?? "default"}:${o.decision?.source.ref ?? "none"})`,
+    );
+    if (o.decision?.reason) {
+      lines.push(`    Reason:  ${sanitizeTerminalText(o.decision.reason)}`);
+    }
+    if (item.winningRuleId) {
+      lines.push(`    Rule:    ${item.winningRuleId}`);
+    }
+  }
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatConfigExplain(
+  resolved: ResolvedConfig,
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const lines: string[] = [];
+  lines.push(`${s.bold("Effective Configuration")} (hash ${s.cyan(resolved.configHash)}):`);
+  lines.push(`  source:     ${resolved.configPath ?? "<cli flags / zero-config>"}`);
+  lines.push(
+    `  from:       ${resolved.from.name.display} (words: ${resolved.from.name.words.join(", ")})`,
+  );
+  lines.push(
+    `  to:         ${resolved.to.name.display} (words: ${resolved.to.name.words.join(", ")})`,
+  );
+  lines.push(`  presets:    ${resolved.presetData.presetIds.join(" → ")}`);
+  lines.push(
+    `  rules:      ${resolved.policyRules.length} total (${resolved.presetData.policyRules.length} preset + ${resolved.policyRules.length - resolved.presetData.policyRules.length} repo config)`,
+  );
+  lines.push(
+    `  decisions:  ${resolved.decisions.decisions.length} recorded in ${resolved.decisionsPath}`,
+  );
+  lines.push(
+    `  acks:       ${resolved.decisions.acknowledgements.length} advisory acknowledgement(s)`,
+  );
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatEvaluate(
+  scorecard: Scorecard,
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const lines: string[] = [];
+  const allPassed = scorecard.invariants.every((i) => i.passed);
+  lines.push(
+    `${s.bold("Evaluate")} ${scorecard.project}: ${allPassed ? s.green("PASS") : s.red("FAIL")} (${scorecard.metrics.wallTimeMs} ms, ${scorecard.metrics.peakRssMb} MB RSS)`,
+  );
+  for (const inv of scorecard.invariants) {
+    lines.push(`  ${inv.passed ? s.green("✓") : s.red("✗")} ${inv.id} ${inv.name} — ${inv.detail}`);
+  }
+  lines.push(
+    `  Metrics: ${scorecard.metrics.filesScanned} files, ${scorecard.metrics.occurrencesTotal} occurrences, ${scorecard.metrics.autoDecidedPct}% auto-decided, ${scorecard.metrics.leftovers} leftovers`,
+  );
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatErrorText(err: RebadgeError, s: Styler): string {
+  const lines = [
+    `${s.red(`Error [${err.code}]:`)} ${err.message}`,
+    `${s.cyan("Fix:")} ${err.remediation}`,
+    `${s.dim("Docs:")} ${err.docsAnchor}`,
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+export const HELP_TEXT = `rebadge ${TOOL_VERSION} — Safely rebrand cloned codebases and keep forks in sync with upstream.
+
+Usage:
+  rebadge "<Old Brand>" "<New Brand>"       Zero-config dry-run plan preview
+  rebadge <command> [options]
+
+Commands:
+  init                Detect brand & ecosystems, write rebadge.jsonc, show plan summary
+  scan                Inspect brand surfaces, detected ecosystems, and occurrences
+  doctor [ack <id>]   Report advisories (exit 6 if action advisories open) or acknowledge one
+  plan                Build canonical plan (--format summary|diff|json|md, --check, --out)
+  review [list|show]  Inspect open review clusters (--limit, --cursor)
+  decide <clusterId>  Record a durable decision (--as protect|rewrite --reason <text>)
+  apply               Apply plan transactionally (--allow-open, --allow-dirty, --regenerate, --commit)
+  verify              Verify zero leftovers, idempotence, adapter checks (--oracle, --strict)
+  undo                Restore working tree byte-for-byte from .rebadge/ledger/
+  explain <target>    Show policy trace & provenance for a cluster, occurrence, or file[:line]
+  config explain      Show effective layered configuration with provenance
+  evaluate            Run non-destructive overlay conformance & scorecard check
+  schema [name]       Print JSON Schema (config|decisions|plan|report|advisory|scorecard)
+  agent-docs          Print AGENTS.md workflow snippet and MCP configuration
+  sync <subcommand>   Upstream fork sync workflow (init|status|run|radar|abort)
+  mcp                 Start MCP stdio server for AI coding agents
+
+Global options:
+  --json              Emit structured v1 JSON envelope
+  --cwd <dir>         Target repository directory (default: current directory)
+  --config <path>     Path to config file (default: rebadge.jsonc)
+  --quiet             Suppress non-essential output
+  --verbose           Emit stage timings to stderr
+  --no-color          Disable ANSI colors (also honors NO_COLOR env var)
+  --yes               Confirm non-interactively
+  --help, -h          Show this help text
+  --version, -v       Show version
+`;
+
+export const AGENT_DOCS_SNIPPET = `# Rebadge Agent Workflow
+
+Use \`rebadge\` in JSON mode (or via the MCP server) for safe, deterministic rebranding:
+
+1. \`rebadge scan --json\` — inspect brand surfaces and detected adapters (read-only).
+2. \`rebadge plan --json\` — build canonical plan and get \`planHash\` + open review clusters.
+3. \`rebadge review list --json\` / \`rebadge review show <clusterId> --json\` — inspect clusters.
+4. \`rebadge decide <clusterId> --as protect|rewrite --reason "<why>" --by agent --json\` — persist decisions.
+5. \`rebadge doctor --json\` — review advisories; stop and ask a human for any \`needsHuman: true\` item.
+6. \`rebadge apply --plan-hash <planHash> --json\` — apply transactionally (lockfiles untouched unless \`--regenerate\`).
+7. \`rebadge verify --json\` — verify 0 leftovers and idempotence (use \`rebadge undo\` to revert byte-for-byte).
+
+## MCP Server Config
+
+\`\`\`json
+{
+  "mcpServers": {
+    "rebadge": {
+      "command": "npx",
+      "args": ["-y", "rebadge", "mcp"]
+    }
+  }
+}
+\`\`\`
+`;

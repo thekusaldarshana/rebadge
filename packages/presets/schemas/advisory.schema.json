@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["info", "warn", "action"]
+    },
+    "needsHuman": {
+      "type": "boolean"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "why": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "occurrenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["file", "line", "snippet", "occurrenceIds"],
+        "additionalProperties": false
+      }
+    },
+    "remediation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "minLength": 1
+          },
+          "command": {
+            "type": "string"
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "docs": {
+            "type": "string"
+          }
+        },
+        "required": ["step"],
+        "additionalProperties": false
+      }
+    },
+    "autofix": {
+      "type": "string",
+      "enum": ["none", "snippet", "plan-edit"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["open", "acknowledged"]
+    },
+    "acknowledgedReason": {
+      "type": "string"
+    },
+    "acknowledgedBy": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "severity",
+    "needsHuman",
+    "title",
+    "summary",
+    "why",
+    "evidence",
+    "remediation",
+    "autofix",
+    "status"
+  ],
+  "additionalProperties": false
+}

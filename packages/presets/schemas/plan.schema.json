@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1"
+    },
+    "toolVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "configHash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decisionsHash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "presetHashes": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "treeHash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vcs": {
+          "type": "object",
+          "properties": {
+            "head": {
+              "type": ["string", "null"]
+            },
+            "dirty": {
+              "type": "boolean"
+            }
+          },
+          "required": ["head", "dirty"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["configHash", "decisionsHash", "presetHashes", "treeHash", "vcs"],
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contentHash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "end": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "replacement": {
+                  "type": "string"
+                },
+                "occurrenceId": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["start", "end", "replacement", "occurrenceId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["path", "contentHash", "edits"],
+        "additionalProperties": false
+      }
+    },
+    "renames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["file", "dir"]
+          },
+          "occurrenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["from", "to", "kind", "occurrenceIds"],
+        "additionalProperties": false
+      }
+    },
+    "regenerate": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["path", "command", "args", "reason"],
+        "additionalProperties": false
+      }
+    },
+    "review": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "advisories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["info", "warn", "action"]
+          },
+          "needsHuman": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "occurrenceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["file", "line", "snippet", "occurrenceIds"],
+              "additionalProperties": false
+            }
+          },
+          "remediation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "command": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "docs": {
+                  "type": "string"
+                }
+              },
+              "required": ["step"],
+              "additionalProperties": false
+            }
+          },
+          "autofix": {
+            "type": "string",
+            "enum": ["none", "snippet", "plan-edit"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["open", "acknowledged"]
+          },
+          "acknowledgedReason": {
+            "type": "string"
+          },
+          "acknowledgedBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "severity",
+          "needsHuman",
+          "title",
+          "summary",
+          "why",
+          "evidence",
+          "remediation",
+          "autofix",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "filesScanned": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "filesChanged": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "renames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "occurrencesTotal": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rewrites": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "protected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "review": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "reviewClusters": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "actionAdvisories": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bySurface": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "required": [
+        "filesScanned",
+        "filesChanged",
+        "renames",
+        "occurrencesTotal",
+        "rewrites",
+        "protected",
+        "review",
+        "reviewClusters",
+        "actionAdvisories",
+        "bySurface"
+      ],
+      "additionalProperties": false
+    },
+    "planHash": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "toolVersion",
+    "inputs",
+    "files",
+    "renames",
+    "regenerate",
+    "review",
+    "advisories",
+    "summary",
+    "planHash"
+  ],
+  "additionalProperties": false
+}

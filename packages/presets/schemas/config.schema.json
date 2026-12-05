@@ -1,0 +1,491 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "from": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "properties": {
+                "words": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "display": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "joined": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "extras": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["words"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "display": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "joined": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "extras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["words"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "extras": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "joinedPolicy": {
+          "type": "string",
+          "enum": ["word-boundary", "explicit-only"]
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "to": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "properties": {
+                "words": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "display": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "joined": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "extras": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["words"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "display": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "joined": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "extras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["words"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "extras": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "joinedPolicy": {
+          "type": "string",
+          "enum": ["word-boundary", "explicit-only"]
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "presets": {
+      "default": ["oss-attribution"],
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "localPresets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["from", "to"],
+        "additionalProperties": false
+      }
+    },
+    "protect": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "textRegex": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lineContains": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lineRegex": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["reason"],
+        "additionalProperties": false
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "when": {
+            "type": "object",
+            "properties": {
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "fileKinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "code",
+                    "markup",
+                    "config",
+                    "markdown",
+                    "shell",
+                    "text",
+                    "binary",
+                    "lockfile",
+                    "generated",
+                    "unknown"
+                  ]
+                }
+              },
+              "surfaces": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "identifier",
+                    "string-literal",
+                    "comment",
+                    "prose",
+                    "url-host",
+                    "url-path",
+                    "email",
+                    "package-spec",
+                    "path-segment",
+                    "key",
+                    "value",
+                    "import-specifier",
+                    "unknown"
+                  ]
+                }
+              },
+              "text": {
+                "type": "string"
+              },
+              "textRegex": {
+                "type": "string"
+              },
+              "lineContains": {
+                "type": "string"
+              },
+              "lineRegex": {
+                "type": "string"
+              },
+              "nameRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "referenceLike": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["rewrite", "protect", "review"]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "additionalProperties": false
+          },
+          "explicitPriority": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["id", "when", "then"],
+        "additionalProperties": false
+      }
+    },
+    "paths": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "upstream": {
+      "type": "object",
+      "properties": {
+        "remote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mergeDriver": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["remote", "branch"],
+      "additionalProperties": false
+    },
+    "oracle": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "timeoutSec": {
+          "default": 300,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        }
+      },
+      "required": ["commands", "timeoutSec"],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "maxFileBytes": {
+          "default": 5000000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxTotalBytes": {
+          "default": 200000000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxOccurrencesPerFile": {
+          "default": 50000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["maxFileBytes", "maxTotalBytes", "maxOccurrencesPerFile"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["version", "from", "to", "presets"],
+  "additionalProperties": false
+}

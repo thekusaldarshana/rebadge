@@ -1,0 +1,239 @@
+import { describe, expect, it } from "vitest";
+import { EXIT_CODES } from "@rebadge/core";
+import { FakeVcs, MemoryFileSystem } from "@rebadge/engine";
+import { JsonEnvelopeSchema } from "@rebadge/presets";
+import { runCli, type CliRuntimeIo } from "./index.js";
+
+async function execCli(argv: readonly string[], io: CliRuntimeIo = {}) {
+  let stdout = "";
+  let stderr = "";
+  const exitCode = await runCli(argv, {
+    ...io,
+    stdout: (chunk) => {
+      stdout += chunk;
+    },
+    stderr: (chunk) => {
+      stderr += chunk;
+    },
+  });
+  return { exitCode, stdout, stderr };
+}
+
+async function seedFixtureRepo(): Promise<{ vfs: MemoryFileSystem; vcs: FakeVcs }> {
+  const vfs = new MemoryFileSystem("/fixture");
+  const enc = new TextEncoder();
+  await vfs.writeBytesAtomic(
+    "package.json",
+    enc.encode(
+      JSON.stringify(
+        {
+          name: "acme-cloud",
+          version: "1.0.0",
+          private: true,
+        },
+        null,
+        2,
+      ),
+    ),
+  );
+  await vfs.writeBytesAtomic(
+    "src/acme-cloud.ts",
+    enc.encode(
+      [
+        'export const appName = "Acme Cloud";',
+        'export const stateDir = "~/.acme-cloud";',
+        'export const upstreamDocs = "https://acme-cloud.example.com/docs";',
+      ].join("\n") + "\n",
+    ),
+  );
+  await vfs.writeBytesAtomic(
+    "LICENSE",
+    enc.encode("MIT License\nCopyright (c) 2025 Acme Cloud Contributors\n"),
+  );
+  const vcs = new FakeVcs({ isRepo: false });
+  return { vfs, vcs };
+}
+
+describe("@rebadge/cli", () => {
+  it("supports zero-config preview, NO_COLOR/non-TTY, and valid JSON envelopes (P3.05, P3.11)", async () => {
+    const { vfs, vcs } = await seedFixtureRepo();
+
+    const human = await execCli(["Acme Cloud", "Northstar"], {
+      vfs,
+      vcs,
+      isTty: false,
+      env: { NO_COLOR: "1" },
+    });
+    expect(human.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(human.stdout).toContain("Acme Cloud");
+    expect(human.stdout).toContain("Northstar");
+    expect(human.stdout).toContain("next:");
+    // Zero ANSI escapes when NO_COLOR / non-TTY
+    expect(human.stdout.includes("\u001b[")).toBe(false);
+
+    const jsonRes = await execCli(["Acme Cloud", "Northstar", "--json"], { vfs, vcs });
+    expect(jsonRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const parsed = JsonEnvelopeSchema.parse(JSON.parse(jsonRes.stdout));
+    expect(parsed.ok).toBe(true);
+    expect(parsed.kind).toBe("plan");
+    expect(parsed.next.length).toBeGreaterThan(0);
+  });
+
+  it("runs complete init -> config explain -> plan -> review -> decide -> doctor -> apply -> verify -> explain -> undo flow (P3.06-P3.10)", async () => {
+    const { vfs, vcs } = await seedFixtureRepo();
+    const io = { vfs, vcs, isTty: false };
+
+    // 1. init detects old brand "acme-cloud" from package.json and writes rebadge.jsonc
+    const initRes = await execCli(
+      ["init", "--from", "Acme Cloud", "--to", "Northstar", "--json"],
+      io,
+    );
+    expect(initRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(await vfs.exists("rebadge.jsonc")).toBe(true);
+
+    // 2. config explain
+    const cfgRes = await execCli(["config", "explain", "--json"], io);
+    expect(cfgRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const cfgEnv = JsonEnvelopeSchema.parse(JSON.parse(cfgRes.stdout));
+    expect(cfgEnv.kind).toBe("config.explain");
+
+    // 3. plan --check exits with 3 when review clusters are open
+    const checkOpen = await execCli(["plan", "--check"], io);
+    expect(checkOpen.exitCode).toBe(EXIT_CODES.REVIEW_REQUIRED);
+
+    // 4. apply refuses with exit code 3 while review clusters are open
+    const refusedApply = await execCli(["apply", "--json"], io);
+    expect(refusedApply.exitCode).toBe(EXIT_CODES.REVIEW_REQUIRED);
+    const refusedEnv = JsonEnvelopeSchema.parse(JSON.parse(refusedApply.stdout));
+    expect(refusedEnv.ok).toBe(false);
+    expect(refusedEnv.error?.code).toBe("E_REVIEW_REQUIRED");
+
+    // 5. review list + review show + decide
+    const revList = await execCli(["review", "list", "--json"], io);
+    expect(revList.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const revListData = JSON.parse(revList.stdout).data as {
+      total: number;
+      clusters: { id: string }[];
+    };
+    expect(revListData.total).toBeGreaterThan(0);
+
+    for (const c of revListData.clusters) {
+      const showRes = await execCli(["review", "show", c.id, "--json"], io);
+      expect(showRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+
+      const decRes = await execCli(
+        [
+          "decide",
+          c.id,
+          "--as",
+          "protect",
+          "--reason",
+          "Upstream docs URL",
+          "--by",
+          "test",
+          "--json",
+        ],
+        io,
+      );
+      expect(decRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    }
+
+    // 6. doctor detects runtime-state-path (~/.acme-cloud) action advisory -> exit code 6
+    const docBefore = await execCli(["doctor", "--json"], io);
+    expect(docBefore.exitCode).toBe(EXIT_CODES.ACTION_ADVISORIES);
+    const docData = JSON.parse(docBefore.stdout).data as {
+      advisories: { id: string; severity: string; status: string }[];
+    };
+    const actionAdv = docData.advisories.find((a) => a.severity === "action");
+    expect(actionAdv?.id).toBe("runtime-state-path");
+
+    // Acknowledge action advisories -> doctor exits 0
+    for (const a of docData.advisories.filter((x) => x.severity === "action")) {
+      const ackRes = await execCli(
+        ["doctor", "ack", a.id, "--reason", "Migration helper planned", "--json"],
+        io,
+      );
+      expect(ackRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    }
+    const docAfter = await execCli(["doctor", "--json"], io);
+    expect(docAfter.exitCode).toBe(EXIT_CODES.SUCCESS);
+
+    // 7. plan --format diff and --format md and --out
+    const diffRes = await execCli(["plan", "--format", "diff", "--out", "rebadge.plan.json"], io);
+    expect(diffRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(diffRes.stdout).toContain("-export const appName");
+    const mdRes = await execCli(["plan", "--format", "md"], io);
+    expect(mdRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(mdRes.stdout).toContain("# Rebadge Plan");
+
+    // 8. explain LICENSE shows protect provenance
+    const expRes = await execCli(["explain", "LICENSE", "--json"], io);
+    expect(expRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const expEnv = JsonEnvelopeSchema.parse(JSON.parse(expRes.stdout));
+    expect(expEnv.kind).toBe("explain");
+
+    // 9. apply succeeds with exit 0
+    const applyRes = await execCli(["apply", "--json"], io);
+    expect(applyRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(await vfs.exists("src/northstar.ts")).toBe(true);
+    expect(await vfs.exists("src/acme-cloud.ts")).toBe(false);
+
+    // 10. verify passes with exit 0 (strict too because open review == 0 and action advisories acked)
+    const verifyRes = await execCli(["verify", "--strict", "--json"], io);
+    expect(verifyRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+
+    // 11. undo restores original file byte-for-byte
+    const undoRes = await execCli(["undo", "--json"], io);
+    expect(undoRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(await vfs.exists("src/acme-cloud.ts")).toBe(true);
+    expect(await vfs.exists("src/northstar.ts")).toBe(false);
+
+    // 12. evaluate passes non-destructively
+    const evalRes = await execCli(["evaluate", "--json"], io);
+    expect(evalRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const evalEnv = JsonEnvelopeSchema.parse(JSON.parse(evalRes.stdout));
+    expect(evalEnv.kind).toBe("evaluate");
+  });
+
+  it("returns exit code 5 on plan drift and exit code 2 on usage errors", async () => {
+    const { vfs, vcs } = await seedFixtureRepo();
+    const io = { vfs, vcs, isTty: false };
+
+    await execCli(["init", "--from", "Acme Cloud", "--to", "Northstar"], io);
+    await execCli(["plan", "--out", "rebadge.plan.json"], io);
+
+    // Mutate file after plan was written
+    await vfs.writeBytesAtomic(
+      "src/acme-cloud.ts",
+      new TextEncoder().encode("export const x = 'Acme Cloud';\n"),
+    );
+
+    const driftRes = await execCli(
+      ["apply", "--plan", "rebadge.plan.json", "--allow-open", "--json"],
+      io,
+    );
+    expect(driftRes.exitCode).toBe(EXIT_CODES.PLAN_DRIFT);
+    const driftEnv = JsonEnvelopeSchema.parse(JSON.parse(driftRes.stdout));
+    expect(driftEnv.error?.code).toBe("E_PLAN_DRIFT");
+
+    // Usage error -> exit code 2
+    const badRes = await execCli(["unknown-cmd", "--json"], io);
+    expect(badRes.exitCode).toBe(EXIT_CODES.USAGE_OR_CONFIG);
+    const badEnv = JsonEnvelopeSchema.parse(JSON.parse(badRes.stdout));
+    expect(badEnv.error?.code).toBe("E_USAGE");
+    expect(badEnv.error?.docsAnchor).toContain("docs/errors.md#");
+  });
+
+  it("prints JSON Schemas for all named contracts and agent-docs snippet", async () => {
+    for (const key of ["config", "decisions", "plan", "report", "advisory", "scorecard"]) {
+      const res = await execCli(["schema", key]);
+      expect(res.exitCode).toBe(EXIT_CODES.SUCCESS);
+      const parsed = JSON.parse(res.stdout) as Record<string, unknown>;
+      expect(parsed.type).toBe("object");
+    }
+
+    const docs = await execCli(["agent-docs"]);
+    expect(docs.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(docs.stdout).toContain("mcpServers");
+  });
+});

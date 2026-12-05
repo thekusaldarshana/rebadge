@@ -20,6 +20,16 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-05, Antigravity, P3.01–P3.12
+
+- Completed Phase 3 Config, Presets & CLI (`packages/cli`, `packages/rebadge`, `packages/presets/schemas`):
+  - Published static draft-2020-12 JSON Schemas (`packages/presets/schemas/*.schema.json`) via `scripts/generate-schemas.mjs`.
+  - Authored [ADR-0007](decisions/ADR-0007-zod-schema-library.md) (Zod v4) and [ADR-0008](decisions/ADR-0008-format-preserving-parsers.md) (`jsonc-parser` + `yaml`), marked `proposed` for Kusal's acceptance.
+  - Built full `@rebadge/cli` (`args.ts`, `output.ts`, `commands.ts`, `index.ts`, `bin.ts`) and wired `packages/rebadge/src/bin.ts`: zero-config `rebadge "<Old>" "<New>"`, `init`, `scan`, `doctor [ack]`, `plan` (`--format diff|json|md`, `--check`, `--out`), `review [list|show]` with pagination, `decide`, `apply`, `verify`, `undo`, `explain`, `config explain`, `evaluate`, `schema`, `agent-docs`.
+  - Stable exit codes 0–6, v1 JSON envelope contract validated against `JsonEnvelopeSchema`, `NO_COLOR`/non-TTY hygiene, terminal text sanitization, `next:` hints on every command.
+- Verified: `pnpm check` green (36/36 tests passing in 495 ms, `node packages/rebadge/dist/bin.js --version` ok).
+- Next: Phase 4 Adapters & Advisories (`packages/adapters`, P4.01–P4.10).
+
 ## 2026-12-05, Antigravity, P2.01–P2.12
 
 - Completed Phase 2 Engine & I/O (`packages/engine`) plus data catalogs and Zod v4 schemas in `packages/presets`:
