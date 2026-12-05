@@ -131,7 +131,7 @@ export function splitIdentifier(input: string): TokenizedIdentifier {
 
       if (!isWordChar(curr)) break;
 
-      // Case boundary: lower -> Upper (e.g. akeruBot -> akeru | Bot)
+      // Case boundary: lower -> Upper (e.g. acmeCloud -> acme | Cloud)
       if (isLowerChar(prev) && isUpperChar(curr)) break;
 
       // Acronym boundary: Upper -> Upper + Lower (e.g. HTTPServer -> HTTP | Server)

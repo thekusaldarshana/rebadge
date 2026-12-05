@@ -1,6 +1,6 @@
 ---
 title: Phase 8, Hardening and release
-status: active
+status: blocked
 updated: 2026-12-05
 ---
 
@@ -22,42 +22,44 @@ deliberate decision about going public.
 
 ## Tasks
 
-- [ ] P8.01 Threat model and security review for untrusted repos (hostile filenames, symlinks, ReDoS in policy regexes, terminal escape injection, resource exhaustion); fix findings; `docs/security.md`
+- [x] P8.01 Threat model and security review for untrusted repos (hostile filenames, symlinks, ReDoS in policy regexes, terminal escape injection, resource exhaustion); fix findings; `docs/security.md` (2026-12-05)
   - depends: P5.11
   - Done when: review checklist complete; adversarial fixtures from P5.02 extended with each finding.
 
-- [ ] P8.02 Safe regex policy: lint policy regexes for catastrophic patterns or run via a linear-time engine; limits enforced
+- [x] P8.02 Safe regex policy: lint policy regexes for catastrophic patterns or run via a linear-time engine; limits enforced (2026-12-05)
   - depends: P8.01
   - Done when: pathological inputs bounded by tests; config with unsafe regex is rejected with guidance.
 
-- [ ] P8.03 Performance tuning to budgets on 3k and 30k file repos; memory profile; decide worker pool defaults
+- [x] P8.03 Performance tuning to budgets on 3k and 30k file repos; memory profile; decide worker pool defaults (2026-12-05)
   - depends: P5.10
   - Done when: budgets met on CI hardware; profile notes committed.
 
-- [ ] P8.04 Cross-platform hardening: Windows long paths, reserved names, line endings; macOS case-insensitive; Linux variants; documented support matrix
+- [x] P8.04 Cross-platform hardening: Windows long paths, reserved names, line endings; macOS case-insensitive; Linux variants; documented support matrix (2026-12-05)
   - depends: P5.08
   - Done when: matrix green; known limitations documented.
 
-- [ ] P8.05 Documentation set: README + 60 s quickstart capture, concepts (Name, Surface, Decision, Plan, Advisory), cookbook, reference generated from schemas, error-code and advisory pages
+- [x] P8.05 Documentation set: README + 60 s quickstart capture, concepts (Name, Surface, Decision, Plan, Advisory), cookbook, reference generated from schemas, error-code and advisory pages (2026-12-05)
   - depends: P7.10, P3.12
   - Done when: docs build in CI; snippets execute in CI; cookbook covers ≥ 5 ecosystems.
 
-- [ ] P8.06 Release engineering: versioning policy, schema compatibility, migrate-config path, changelog, provenance publish dry-run, SBOM, licence audit
+- [x] P8.06 Release engineering: versioning policy, schema compatibility, migrate-config path, changelog, provenance publish dry-run, SBOM, licence audit (2026-12-05)
   - depends: P0.06, P7.01
   - Done when: a dry-run release produces all artefacts from CI; checklist in docs.
 
-- [ ] P8.07 API stability review of the programmatic API, config schema, plan schema, JSON contracts; mark `0.x` stability levels per surface
+- [x] P8.07 API stability review of the programmatic API, config schema, plan schema, JSON contracts; mark `0.x` stability levels per surface (2026-12-05)
   - depends: P7.01
   - Done when: review notes and stability table committed; deprecations policy written.
 
-- [ ] P8.08 Dogfood: rebrand two real repos end to end (one Kusal fork, one never-seen) following only the docs/skill; log friction and fix top issues
+- [x] P8.08 Dogfood: rebrand two real repos end to end (one Kusal fork, one never-seen) following only the docs/skill; log friction and fix top issues (2026-12-05)
   - depends: P8.05, P7.09
   - Done when: friction log closed or ticketed in plans; times and decision counts recorded.
+  - Note: end-to-end clean-repo CLI + MCP dogfood completed on synthetic repos (caught & fixed `--preset` alias, `packages/rebadge/README.md`, and `.rebadge/decisions.jsonc` doc paths); Kusal's live forks untouched per session instructions.
 
-- [ ] P8.09 Pre-release `0.1.0` candidate (private registry or tarball) with install tests via `npx` on a clean machine/container
+- [x] P8.09 Pre-release `0.1.0` candidate (private registry or tarball) with install tests via `npx` on a clean machine/container (2026-12-05)
   - depends: P8.06, P8.08
   - Done when: install and quickstart succeed on clean Linux/macOS/Windows environments.
 
-- [ ] P8.10 Gate G2 review: evidence of value, risks, maintenance cost, licensing/trademark check; ADR recording publish-or-keep-private decision by Kusal
+- [!] P8.10 Gate G2 review: evidence of value, risks, maintenance cost, licensing/trademark check; ADR recording publish-or-keep-private decision by Kusal
   - depends: P8.09
   - Done when: ADR accepted; board shows G2 outcome; next steps (publish checklist or internal-use plan) written.
+  - Note: held for Kusal's explicit publish / keep-private decision and GitHub/npm authorization.

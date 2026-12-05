@@ -120,6 +120,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         version: { type: "boolean", short: "v", default: false },
         from: { type: "string" },
         to: { type: "string" },
+        preset: { type: "string", multiple: true },
         presets: { type: "string", multiple: true },
         save: { type: "boolean", default: false },
         format: { type: "string" },
@@ -206,7 +207,11 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   const config = getString(values.config);
   const from = getString(values.from);
   const to = getString(values.to);
-  const presets = getStringList(values.presets);
+  const combinedPresets = [
+    ...(getStringList(values.preset) ?? []),
+    ...(getStringList(values.presets) ?? []),
+  ];
+  const presets = combinedPresets.length > 0 ? combinedPresets : undefined;
   const format = getString(values.format);
   const out = getString(values.out);
   const cursor = getString(values.cursor);

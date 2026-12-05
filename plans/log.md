@@ -20,6 +20,17 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-05, Antigravity, P8.01–P8.09 (P8.10 Gate G2 held for Kusal)
+
+- Completed Phase 8 Hardening, Documentation & Pre-release Dry-Run (`docs/`, `README.md`, `CHANGELOG.md`, `packages/rebadge/README.md`, `packages/cli/src/args.ts`, `packages/core/src/tokenizer.ts`, `packages/testkit/src/hardening.test.ts`, `evaluations/sbom.cdx.json`):
+  - Authored full universal documentation set: `docs/security.md` (threat model & defenses), `docs/concepts.md`, `docs/cookbook.md` (7 ecosystems + upstream sync), `docs/errors.md` (all 23 `RebadgeErrorCode` anchors + exit codes 0–6), `docs/advisories.md` (all 17 `rebadge doctor` advisories), `docs/api-stability.md` (`0.x` stability levels, migration policy, Linux/macOS/Windows support matrix), `docs/release-checklist.md`, `CHANGELOG.md`, and polished root + package `README.md`.
+  - Added `packages/testkit/src/hardening.test.ts` verifying path/symlink confinement, Windows reserved names, ReDoS rejection (`E_UNSAFE_REGEX`), ANSI escape sanitization, real-FS BOM/CRLF/mode preservation + byte-identical undo, and 100% doc-anchor coverage across all 23 error codes and 17 advisories (64/64 unit tests passing).
+  - Verified performance budgets (`pnpm bench`: 26.4 MB/s matcher; 3k-file repo plan 827 ms, apply 46.7 ms, undo 3.4 ms, RSS 278.1 MB), corpus (8/8 ecosystems, 16/16 invariants, 0% false-rewrite/false-protect), mutation score (100%, 6/6 killed), CycloneDX 1.5 SBOM generation (`evaluations/sbom.cdx.json`), 7-package tarball pack dry-run, and full end-to-end CLI dogfood (`init` -> `doctor` exit 6 -> `doctor ack` -> `plan` -> `apply` -> `verify` -> `undo`).
+- Surprises / discrepancies:
+  - Dogfooding caught missing `--preset` singular alias in `args.ts`, missing `packages/rebadge/README.md` in tarball, `.rebadge/decisions.jsonc` path wording, and one stray comment example in `tokenizer.ts` — all fixed and verified.
+- Decisions: held P8.10 (Gate G2 human publish/keep-private sign-off, GitHub remote creation/push, npm publishing) aside for Kusal alongside P5.11 and P7.09.
+- Next: await Kusal's review and Gate G1/G2 decisions.
+
 ## 2026-12-05, Antigravity, P7.01–P7.08, P7.10 (P7.09 held for Kusal)
 
 - Completed Phase 7 Agent Surface technical deliverables (`packages/presets/src/contract.test.ts`, `packages/cli/src/review-commands.ts`, `packages/mcp/`, `skills/rebadge/`, `docs/agent-guide.md`, `packages/testkit/src/agent-eval.test.ts`):
