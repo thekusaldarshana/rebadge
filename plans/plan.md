@@ -32,8 +32,8 @@ Statuses: `todo` · `active` · `blocked` · `done`. Progress is `done/total` ta
 | Phase | Goal | Status | Progress |
 | --- | --- | --- | --- |
 | [P0 Foundations](phases/phase-0-foundations.md) | Name, repo, tooling, standards, CI, plan hygiene automation | done | 11/11 |
-| [P1 Domain core](phases/phase-1-domain-core.md) | Pure model: names, tokenizer, matcher, occurrences, policy | active | 0/11 |
-| [P2 Engine & I/O](phases/phase-2-engine-io.md) | Inventory, scan, plan artifact, transactional apply, undo, verify | todo | 0/12 |
+| [P1 Domain core](phases/phase-1-domain-core.md) | Pure model: names, tokenizer, matcher, occurrences, policy | done | 11/11 |
+| [P2 Engine & I/O](phases/phase-2-engine-io.md) | Inventory, scan, plan artifact, transactional apply, undo, verify | active | 0/12 |
 | [P3 Config, presets & CLI](phases/phase-3-config-cli.md) | Config schema, presets, `init`, review queue, reports | todo | 0/12 |
 | [P4 Adapters & advisories](phases/phase-4-adapters-advisories.md) | Ecosystem adapters, `doctor`, warnings catalog | todo | 0/10 |
 | [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | todo | 0/11 |
@@ -69,6 +69,6 @@ codebase family. G2 (end of P8) decides whether to publish it as open source. Cr
 
 ## Current state (keep to 5 lines)
 
-- Phase 0 Foundations complete (11/11): git repo initialized, strict TS/ESM pnpm workspace, Oxlint+Oxfmt, Vitest+fast-check, CI, `plans-check`, boundary & suppression & dependency checks all green.
-- Name finalized as `rebadge` (MIT, personal GitHub `thekusaldarshana/rebadge`, `@rebadge/*` + `rebadge`, universal OSS first).
-- Next action: **Phase 1 Domain core (P1.01–P1.11)** in `packages/core`.
+- Phase 0 (11/11) and Phase 1 Domain Core (11/11) complete; 20/20 unit + fast-check property tests pass, pure-core boundary lint green.
+- Zero-dependency Trie matcher benchmarks at 42.4 MB/s (235.7 ms on 10 MB synthetic text, budget 1,500 ms).
+- Next action: **Phase 2 Engine & I/O (P2.01–P2.12)** in `packages/engine` (plus data catalogs in `packages/presets`).
