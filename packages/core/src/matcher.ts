@@ -219,11 +219,11 @@ export function isWordAligned(
     if (pat.endsWithWordChar && isWordChar(nextChar)) {
       if (pat.isAllUpperLetters) {
         // ALL_CAPS followed by uppercase letter (e.g. MASKED) is mid-word;
-        // allow digit boundary (e.g. NOVA2) or acronym->TitleCase? No, ALL_CAPS+lower like AKERUa is mid-word.
+        // allow digit boundary (e.g. NOVA2) but ALL_CAPS+lower like ORBITa is mid-word.
         const digitBoundary = isLetterChar(pat.lastChar) && isDigitChar(nextChar);
         if (!digitBoundary) return false;
       } else {
-        // lower -> Upper (e.g. akeruFeedbackUi, AkeruMemoryRevision) is a valid camel/Pascal word boundary
+        // lower -> Upper (e.g. orbitFeedbackUi, OrbitMemoryRevision) is a valid camel/Pascal word boundary
         const caseBoundary = isLowerChar(pat.lastChar) && isUpperChar(nextChar);
         const digitBoundary =
           (isLetterChar(pat.lastChar) && isDigitChar(nextChar)) ||

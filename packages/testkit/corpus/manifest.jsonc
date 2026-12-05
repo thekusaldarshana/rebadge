@@ -1,0 +1,79 @@
+// Universal multi-ecosystem corpus manifest (P5.03, P5.06, P5.07).
+// All entries are permissive-licensed, project-independent fixtures proving generality across ecosystems.
+{
+  "schemaVersion": "1",
+  "entries": [
+    {
+      "name": "pnpm-monorepo",
+      "license": "MIT",
+      "ecosystems": ["node-monorepo"],
+      "from": "Acme Cloud",
+      "to": "Northstar",
+      "presets": ["oss-attribution", "node-monorepo"],
+      "notes": "Multi-package pnpm monorepo with workspace:* deps, CLI bin, lockfile, and MIT license."
+    },
+    {
+      "name": "nextjs-web-app",
+      "license": "MIT",
+      "ecosystems": ["nextjs", "node-monorepo"],
+      "from": "Acme Cloud",
+      "to": "North Star",
+      "presets": ["oss-attribution", "node-monorepo"],
+      "notes": "Next.js App Router site with metadata, env vars (NEXT_PUBLIC_*), and SVG wordmark."
+    },
+    {
+      "name": "vite-react-spa",
+      "license": "Apache-2.0",
+      "ecosystems": ["vite-react", "node-monorepo"],
+      "from": "Orbit Studio",
+      "to": "Lumen Deck",
+      "presets": ["oss-attribution", "node-monorepo"],
+      "notes": "Vite + React SPA with index.html title, VITE_* env prefix, and localStorage keys."
+    },
+    {
+      "name": "electron-desktop",
+      "license": "MIT",
+      "ecosystems": ["electron", "node-monorepo"],
+      "from": "Acme Cloud",
+      "to": "North Star",
+      "presets": ["oss-attribution", "node-monorepo", "electron"],
+      "notes": "Electron desktop app with electron-builder.json, custom URL scheme, publish feed, and ~/.acme-cloud state."
+    },
+    {
+      "name": "expo-mobile",
+      "license": "MIT",
+      "ecosystems": ["expo", "node-monorepo"],
+      "from": "Acme Cloud",
+      "to": "North Star",
+      "presets": ["oss-attribution", "node-monorepo", "expo"],
+      "notes": "Expo React Native app with app.json, protected EAS projectId, and native iOS Info.plist."
+    },
+    {
+      "name": "python-cli",
+      "license": "BSD-3-Clause",
+      "ecosystems": ["python"],
+      "from": "Quarry Tool",
+      "to": "Cairn Tool",
+      "presets": ["oss-attribution", "python"],
+      "notes": "Non-JS Python CLI with pyproject.toml, snake_case package directory, and pytest module."
+    },
+    {
+      "name": "rust-cargo-cli",
+      "license": "Apache-2.0",
+      "ecosystems": ["rust"],
+      "from": "Anvil Core",
+      "to": "Forge Core",
+      "presets": ["oss-attribution", "cargo"],
+      "notes": "Non-JS Rust Cargo crate with Cargo.toml, Cargo.lock (untouched), and snake_case crate imports."
+    },
+    {
+      "name": "common-word-brand",
+      "license": "MIT",
+      "ecosystems": ["node-monorepo"],
+      "from": "Beacon",
+      "to": "Lantern",
+      "presets": ["oss-attribution", "node-monorepo"],
+      "notes": "Common English word brand verifying strict word-boundary alignment against compound words."
+    }
+  ]
+}

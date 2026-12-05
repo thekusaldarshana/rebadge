@@ -20,6 +20,17 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-05, Antigravity, P5.01–P5.10 (P5.11 blocked on Gate G1 sign-off)
+
+- Completed Phase 5 technical deliverables (`packages/testkit`, `scripts/run-mutation-check.mjs`, `evaluations/`):
+  - Implemented pure universal invariant library I1–I16 (`packages/testkit/src/invariants.ts`) with both passing and deliberately-failing unit tests (`testkit.test.ts`).
+  - Built seeded adversarial fixture generators (`generators.ts`: substring brands, common-word brands, CRLF/BOM/UTF-16/mode, case-only renames on case-insensitive FS, minified/generated skip, colliding renames, hostile filenames, symlink loops).
+  - Created permissive-licensed 8-repo multi-ecosystem corpus (`packages/testkit/corpus/manifest.jsonc`, `corpus.ts`, `corpus.corpus.test.ts`: pnpm monorepo, Next.js, Vite+React, Electron, Expo, Python CLI, Rust Cargo, common-word brand) with ground-truth labels (16/16 invariants pass, 0% false-rewrite, 0% false-protect; scorecards written to `evaluations/corpus-summary.{json,md}`).
+  - Built universal differential parity classifier (`parity.ts`) and semantic mutation testing runner (`scripts/run-mutation-check.mjs`, 100% score: 6/6 mutants killed, report in `docs/internals/mutation-report.md`).
+- Decisions: held P5.11 (Gate G1 sign-off) aside for Kusal review.
+- Surprises / discrepancies: mutation testing exposed a missing backreference ReDoS test in `core.test.ts`; added test and killed all 6/6 mutants.
+- Next: Phase 6 Upstream Sync (`packages/engine/src/sync.ts`, P6.01–P6.08).
+
 ## 2026-12-05, Antigravity, P4.01–P4.10
 
 - Completed Phase 4 Ecosystem Adapters & Advisories (`packages/adapters`, `packages/engine/src/advisory-engine.ts`, `packages/cli`):

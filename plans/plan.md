@@ -36,8 +36,8 @@ Statuses: `todo` · `active` · `blocked` · `done`. Progress is `done/total` ta
 | [P2 Engine & I/O](phases/phase-2-engine-io.md) | Inventory, scan, plan artifact, transactional apply, undo, verify | done | 12/12 |
 | [P3 Config, presets & CLI](phases/phase-3-config-cli.md) | Config schema, presets, `init`, review queue, reports | done | 12/12 |
 | [P4 Adapters & advisories](phases/phase-4-adapters-advisories.md) | Ecosystem adapters, `doctor`, warnings catalog | done | 10/10 |
-| [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | active | 0/11 |
-| [P6 Upstream sync](phases/phase-6-upstream-sync.md) | `sync` workflow and new-identifier radar | todo | 0/8 |
+| [P5 Conformance & evaluation](phases/phase-5-conformance-evaluation.md) | Universal invariants, corpus, parity, scorecards. **Gate G1** | blocked | 10/11 |
+| [P6 Upstream sync](phases/phase-6-upstream-sync.md) | `sync` workflow and new-identifier radar | active | 0/8 |
 | [P7 Agent surface](phases/phase-7-agent-surface.md) | JSON contracts, MCP server, skills, agent evals | todo | 0/10 |
 | [P8 Hardening & release](phases/phase-8-hardening-release.md) | Docs, security review, perf, 0.1 release. **Gate G2** | todo | 0/10 |
 
@@ -69,6 +69,6 @@ codebase family. G2 (end of P8) decides whether to publish it as open source. Cr
 
 ## Current state (keep to 5 lines)
 
-- Phases 0–4 complete (56/95 tasks done); 42/42 unit + integration tests pass across core, presets, engine, adapters, CLI, and hygiene.
-- All five ecosystem adapters (`node`, `electron`, `expo`, `docker`, `github-actions`) wired into CLI by default; `rebadge doctor` runs configless on any repo with surface maps, adapters, SVG/binary/generated/license advisories, and exit code 6 on open action advisories.
-- Next action: **Phase 5 Conformance & Evaluation (P5.01–P5.11)** in `packages/testkit` (Gate G1 sign-off held for Kusal).
+- Phases 0–4 done, Phase 5 technical deliverables complete (66/95 tasks done; P5.11 Gate G1 human sign-off held for Kusal).
+- Universal invariant suite I1–I16 passes on all 6 seeded adversarial fixtures and all 8 multi-ecosystem corpus fixtures (0% false-rewrite, 0% false-protect, scorecards in `evaluations/corpus-summary.{json,md}`); mutation score 100% (6/6 killed).
+- Next action: **Phase 6 Upstream Sync (P6.01–P6.08)** in `packages/engine/src/sync.ts` and `@rebadge/cli`.

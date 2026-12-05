@@ -303,6 +303,17 @@ describe("P1.05–P1.08 Classifiers, surfaces, and policy engine", () => {
       ]),
     ).toThrow(RebadgeError);
 
+    expect(() =>
+      compilePolicy([
+        {
+          id: "bad-backref",
+          source: { kind: "config", ref: "test" },
+          when: { textRegex: "(foo)\\1" },
+          then: { action: "protect" },
+        },
+      ]),
+    ).toThrow(RebadgeError);
+
     // Reference-like context never defaults to auto-rewrite
     const emptyPolicy = compilePolicy([], compiledCat);
     const res = rewriteText('const link = "https://github.com/org/orbit-bot";\nconst orbit = 1;', {

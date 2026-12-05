@@ -1,0 +1,929 @@
+{
+  "generatedAt": "2026-12-05T17:21:58.510Z",
+  "reports": [
+    {
+      "name": "pnpm-monorepo",
+      "license": "MIT",
+      "ecosystems": [
+        "node-monorepo"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 6 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 2 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 6 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 7 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 1 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (6 before === 6 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 0 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 6 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (080a2405b5c0) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 6 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 1 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 9,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 5,
+      "durationMs": 45
+    },
+    {
+      "name": "nextjs-web-app",
+      "license": "MIT",
+      "ecosystems": [
+        "nextjs",
+        "node-monorepo"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 5 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 1 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 4 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 5 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 1 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (5 before === 5 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 1 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 5 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (645fbb3a26a3) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 5 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 0 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 6,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 4,
+      "durationMs": 16
+    },
+    {
+      "name": "vite-react-spa",
+      "license": "Apache-2.0",
+      "ecosystems": [
+        "vite-react",
+        "node-monorepo"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 4 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 1 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 4 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 4 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 0 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (4 before === 4 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 0 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 4 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (5f5c35fd577e) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 4 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 0 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 5,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 2,
+      "durationMs": 12
+    },
+    {
+      "name": "electron-desktop",
+      "license": "MIT",
+      "ecosystems": [
+        "electron",
+        "node-monorepo"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 4 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 1 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 6 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 6 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 0 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (4 before === 4 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 0 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 4 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (89a2b8043d00) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 4 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 0 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 7,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 5,
+      "durationMs": 13
+    },
+    {
+      "name": "expo-mobile",
+      "license": "MIT",
+      "ecosystems": [
+        "expo",
+        "node-monorepo"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 3 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 2 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 4 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 4 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 0 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (3 before === 3 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 0 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 3 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (6a75d9eb0954) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 3 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 0 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 6,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 5,
+      "durationMs": 9
+    },
+    {
+      "name": "python-cli",
+      "license": "BSD-3-Clause",
+      "ecosystems": [
+        "python"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 4 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 1 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 6 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 8 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 1 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (4 before === 4 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 0 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 4 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (b7c6e8212696) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 4 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 0 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 9,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 2,
+      "durationMs": 9
+    },
+    {
+      "name": "rust-cargo-cli",
+      "license": "Apache-2.0",
+      "ecosystems": [
+        "rust"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 4 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 1 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 3 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 3 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 0 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (4 before === 4 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 0 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 4 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (e123170d4f30) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 4 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 1 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 4,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 4,
+      "durationMs": 8
+    },
+    {
+      "name": "common-word-brand",
+      "license": "MIT",
+      "ecosystems": [
+        "node-monorepo"
+      ],
+      "allInvariantsPassed": true,
+      "invariants": [
+        {
+          "id": "I1",
+          "name": "Idempotence",
+          "passed": true,
+          "detail": "Planning on rebranded tree yields 0 file edits and 0 renames."
+        },
+        {
+          "id": "I2",
+          "name": "Round-trip reversibility",
+          "passed": true,
+          "detail": "All 3 file(s) restored byte-identically on A→B→A round-trip."
+        },
+        {
+          "id": "I3",
+          "name": "Protected spans intact",
+          "passed": true,
+          "detail": "Verified 1 protected span(s) remain intact."
+        },
+        {
+          "id": "I4",
+          "name": "No stray old forms",
+          "passed": true,
+          "detail": "Zero uncovered old-brand occurrences remain in editable files."
+        },
+        {
+          "id": "I5",
+          "name": "Word alignment",
+          "passed": true,
+          "detail": "All 2 planned text edit(s) respect word/camel boundaries."
+        },
+        {
+          "id": "I6",
+          "name": "Style preservation",
+          "passed": true,
+          "detail": "All 3 rewritten occurrence(s) preserve lexical style."
+        },
+        {
+          "id": "I7",
+          "name": "Path/content consistency",
+          "passed": true,
+          "detail": "All 1 file rename(s) resolved consistently."
+        },
+        {
+          "id": "I8",
+          "name": "No collisions or dropped files",
+          "passed": true,
+          "detail": "File count preserved (3 before === 3 after)."
+        },
+        {
+          "id": "I9",
+          "name": "Binary files byte-identical",
+          "passed": true,
+          "detail": "All 0 binary file(s) preserved byte-identically."
+        },
+        {
+          "id": "I10",
+          "name": "Encoding/EOL/BOM/mode preserved",
+          "passed": true,
+          "detail": "Encoding, BOM, EOL, and mode preserved across all 3 file(s)."
+        },
+        {
+          "id": "I11",
+          "name": "Determinism",
+          "passed": true,
+          "detail": "Identical planHash (021f128d8ffa) across reversed input order."
+        },
+        {
+          "id": "I12",
+          "name": "Byte-identical undo",
+          "passed": true,
+          "detail": "Undo restored all 3 file(s) byte-identically."
+        },
+        {
+          "id": "I13",
+          "name": "Plan drift refusal",
+          "passed": true,
+          "detail": "Modified target file rejected with E_PLAN_DRIFT and zero writes."
+        },
+        {
+          "id": "I14",
+          "name": "Lockfiles untouched",
+          "passed": true,
+          "detail": "All 0 lockfile(s) left untouched (regenerate-only)."
+        },
+        {
+          "id": "I15",
+          "name": "Transactional atomicity",
+          "passed": true,
+          "detail": "Mid-apply fault rolled back cleanly to exact pre-apply state."
+        },
+        {
+          "id": "I16",
+          "name": "No code execution from target repo",
+          "passed": true,
+          "detail": "Zero child processes spawned during plan/apply."
+        }
+      ],
+      "occurrencesTotal": 4,
+      "reviewClusters": 0,
+      "reviewPer1k": 0,
+      "falseRewriteCount": 0,
+      "falseProtectCount": 0,
+      "falseRewriteRate": 0,
+      "falseProtectRate": 0,
+      "advisoriesCount": 2,
+      "durationMs": 6
+    }
+  ]
+}

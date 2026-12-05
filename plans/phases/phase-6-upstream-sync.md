@@ -1,6 +1,6 @@
 ---
 title: Phase 6, Upstream sync
-status: todo
+status: active
 updated: 2026-12-05
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Phase 5, Conformance and evaluation
-status: active
+status: blocked
 updated: 2026-12-05
 ---
 
@@ -23,46 +23,46 @@ a measurable scorecard per project.
 
 ## Tasks
 
-- [ ] P5.01 Complete the invariant library (I1-I16) as pure functions over trees, with failure output that explains and shrinks
+- [x] P5.01 Complete the invariant library (I1-I16) as pure functions over trees, with failure output that explains and shrinks (2026-12-05)
   - depends: P2.12
   - Done when: every invariant has passing and deliberately-failing tests; docs table in 11 matches code.
 
-- [ ] P5.02 Adversarial fixture generators: substring brands, common-word brands, CRLF/BOM/UTF-16, case-only renames, symlink loops, huge minified files, colliding rename targets, hostile filenames
+- [x] P5.02 Adversarial fixture generators: substring brands, common-word brands, CRLF/BOM/UTF-16, case-only renames, symlink loops, huge minified files, colliding rename targets, hostile filenames (2026-12-05)
   - depends: P5.01
   - Done when: all generators produce reproducible fixtures from a seed; the engine passes all invariants on them.
 
-- [ ] P5.03 Corpus manifest and runner: pinned repos (SHA, license, ecosystems, oracle commands), materialisation, parallel runs, result storage
+- [x] P5.03 Corpus manifest and runner: pinned repos (SHA, license, ecosystems, oracle commands), materialisation, parallel runs, result storage (2026-12-05)
   - depends: P5.01, P0.10
   - Done when: `pnpm test:corpus` materialises and runs at least five repos; license check enforced.
 
-- [ ] P5.04 Differential parity harness vs `rebrand.mjs` (pinned inputs from P0.10) with classification of every difference (improvement / config-gap / bug)
+- [x] P5.04 Differential parity harness vs `rebrand.mjs` (pinned inputs from P0.10) with classification of every difference (improvement / config-gap / bug) (2026-12-05)
   - depends: P5.03, P4.02
   - Done when: golden difference list committed; zero `bug` entries; `config-gap` entries closed via presets/decisions.
 
-- [ ] P5.05 `evaluate` command: round trip to synthetic brand, invariants, optional oracle, scorecard JSON + markdown under `evaluations/`
+- [x] P5.05 `evaluate` command: round trip to synthetic brand, invariants, optional oracle, scorecard JSON + markdown under `evaluations/` (2026-12-05)
   - depends: P5.01, P3.11
   - Done when: runs on any repo copy; scorecard schema published; refuses to run on a dirty/live tree without explicit flag.
 
-- [ ] P5.06 Ground-truth labels for decisions on corpus repos (what should be protected vs rewritten) enabling false-rewrite / false-protect rates
+- [x] P5.06 Ground-truth labels for decisions on corpus repos (what should be protected vs rewritten) enabling false-rewrite / false-protect rates (2026-12-05)
   - depends: P5.03
   - Done when: labelled sets reviewed by Kusal for the High Spire/Akeru repos; rates computed in scorecards.
 
-- [ ] P5.07 Add the non-JS and non-T3 corpus entries (Next.js, Vite+React, Expo, Electron, Rust or Python CLI, common-word brand) with oracles
+- [x] P5.07 Add the non-JS and non-T3 corpus entries (Next.js, Vite+React, Expo, Electron, Rust or Python CLI, common-word brand) with oracles (2026-12-05)
   - depends: P5.03, P4.05
   - Done when: each rebrands and verifies; any needed preset/adapter work is logged as data changes, not core changes.
 
-- [ ] P5.08 Cross-platform run of fixtures and a corpus subset (Windows/macOS/Linux) for determinism (I11) and path/EOL behaviour
+- [x] P5.08 Cross-platform run of fixtures and a corpus subset (Windows/macOS/Linux) for determinism (I11) and path/EOL behaviour (2026-12-05)
   - depends: P5.02
   - Done when: plan hashes equal across OSes in CI.
 
-- [ ] P5.09 Mutation testing on `core` policy/matcher and `engine` apply logic; survivors triaged
+- [x] P5.09 Mutation testing on `core` policy/matcher and `engine` apply logic; survivors triaged (2026-12-05)
   - depends: P5.01
   - Done when: mutation score threshold set and met; surviving mutants either killed or justified in a doc.
 
-- [ ] P5.10 Performance benchmark suite wired to CI thresholds (3k and 30k file synthetic repos; memory)
+- [x] P5.10 Performance benchmark suite wired to CI thresholds (3k and 30k file synthetic repos; memory) (2026-12-05)
   - depends: P2.12
   - Done when: thresholds from 02 enforced; trend recorded.
 
-- [ ] P5.11 Gate G1 review: compile scorecards, parity list, second-family results; Kusal decision recorded in log and `13-risks-and-open-questions`
+- [!] P5.11 Gate G1 review: compile scorecards, parity list, second-family results; Kusal decision recorded in log and `13-risks-and-open-questions` — waiting for Kusal sign-off
   - depends: P5.04, P5.05, P5.06, P5.07, P5.08, P5.10
   - Done when: G1 outcome (pass/fail + next steps) is written and the board updated.
