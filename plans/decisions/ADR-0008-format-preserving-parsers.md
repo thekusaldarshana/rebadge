@@ -1,7 +1,7 @@
 ---
 title: ADR-0008 Format-preserving structured file editing with jsonc-parser and yaml
-status: proposed
-updated: 2026-12-05
+status: accepted
+updated: 2026-12-06
 ---
 
 # ADR-0008: Format-preserving structured file editing with jsonc-parser and yaml

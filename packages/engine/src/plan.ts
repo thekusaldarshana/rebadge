@@ -3,6 +3,7 @@
  * (P2.04, P2.05, P2.06, plans/05-engine-pipeline.md).
  */
 import {
+  aggregatePossibleMatches,
   applyRecordedDecisions,
   applyTextEdits,
   assignSurface,
@@ -15,6 +16,7 @@ import {
   computeReplacement,
   createOccurrence,
   detectBrandCollisions,
+  discoverPossibleMatches,
   evaluatePolicy,
   matchText,
   RebadgeError,
@@ -25,6 +27,8 @@ import {
   type OccurrenceContext,
   type PolicyTraceEntry,
   type PolicyWarning,
+  type PossibleMatch,
+  type PossibleMatchGroup,
   type RawMatch,
   type StaleDecision,
   type TextEdit,
@@ -76,6 +80,7 @@ export interface PlanBuildResult {
   readonly collisions: CollisionReport;
   readonly policyWarnings: readonly PolicyWarning[];
   readonly adapterDetections: readonly AdapterDetection[];
+  readonly possibleMatches: readonly PossibleMatchGroup[];
   readonly warnings: readonly string[];
 }
 
@@ -373,6 +378,11 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
   }
 
   const adapterById = new Map(adapters.map((a) => [a.id, a]));
+  const perFilePossibleMatches: {
+    readonly file: string;
+    readonly matches: readonly PossibleMatch[];
+  }[] = [];
+  const LEGAL_FILE_RE = /(?:^|\/)(?:LICENSE|COPYING|NOTICE|PATENTS)(?:\.[^/]+)?$/i;
 
   for (const entry of inventory.editableEntries) {
     const text = entry.text ?? "";
@@ -497,6 +507,18 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
         policyTrace: evalRes.trace,
         winningRuleId: evalRes.winningRuleId,
       });
+    }
+
+    if (!LEGAL_FILE_RE.test(entry.path)) {
+      const discovered = discoverPossibleMatches(
+        text,
+        resolvedConfig.from,
+        resolvedConfig.to,
+        rawMatches,
+      );
+      if (discovered.length > 0) {
+        perFilePossibleMatches.push({ file: entry.path, matches: discovered });
+      }
     }
   }
 
@@ -664,6 +686,8 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
     detail: `${finalOccurrences.length} occurrences, ${files.length} files changed, ${openReviewClusters.length} review clusters`,
   });
 
+  const possibleMatches = aggregatePossibleMatches(perFilePossibleMatches);
+
   return {
     plan,
     resolvedConfig,
@@ -676,6 +700,7 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
     collisions,
     policyWarnings: policy.warnings,
     adapterDetections,
+    possibleMatches,
     warnings,
   };
 }

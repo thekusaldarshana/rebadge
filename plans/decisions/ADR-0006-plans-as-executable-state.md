@@ -1,7 +1,7 @@
 ---
 title: Plans are executable state, linted in CI
-status: proposed
-updated: 2026-12-05
+status: accepted
+updated: 2026-12-06
 ---
 
 # ADR-0006: Plans are executable state, linted in CI

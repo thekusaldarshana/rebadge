@@ -1,7 +1,7 @@
 ---
 title: Declarative config only
-status: proposed
-updated: 2026-12-05
+status: accepted
+updated: 2026-12-06
 ---
 
 # ADR-0005: Declarative config only (no executable config)

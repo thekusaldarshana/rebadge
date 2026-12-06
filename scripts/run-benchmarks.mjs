@@ -35,12 +35,54 @@ function runMatcherBenchmark() {
   const mbPerSec = (Number(sizeMb) / (matcherMs / 1000)).toFixed(1);
 
   process.stdout.write(
-    `Matcher benchmark: ${sizeMb} MB, ${matches.length.toLocaleString()} matches in ${matcherMs.toFixed(1)} ms (${mbPerSec} MB/s)\n`,
+    `Matcher dense benchmark: ${sizeMb} MB, ${matches.length.toLocaleString()} matches in ${matcherMs.toFixed(1)} ms (${mbPerSec} MB/s)\n`,
+  );
+
+  // 1b. Realistic sparse codebase text (99% non-matching lines)
+  const neutralBlock =
+    "export function computeTotal(items: readonly { price: number; qty: number }[]): number {\n" +
+    "  let sum = 0;\n" +
+    "  for (const item of items) { sum += item.price * item.qty; }\n" +
+    "  return sum;\n" +
+    "}\n";
+  const sparseUnit = neutralBlock.repeat(30) + chunk;
+  const sparseText = sparseUnit.repeat(
+    Math.ceil((10 * 1024 * 1024) / Buffer.byteLength(sparseUnit, "utf8")),
+  );
+  const sparseSizeMb = (Buffer.byteLength(sparseText, "utf8") / (1024 * 1024)).toFixed(2);
+  matchText(sparseUnit.repeat(5), matcher);
+  const s0 = performance.now();
+  const sparseMatches = matchText(sparseText, matcher);
+  const sparseMs = performance.now() - s0;
+  const sparseMbPerSec = (Number(sparseSizeMb) / (sparseMs / 1000)).toFixed(1);
+  process.stdout.write(
+    `Matcher sparse benchmark: ${sparseSizeMb} MB, ${sparseMatches.length.toLocaleString()} matches in ${sparseMs.toFixed(1)} ms (${sparseMbPerSec} MB/s)\n`,
+  );
+
+  // 1c. Adversarial worst-case overlapping prefix input (verifies strict O(n) DFA)
+  const advBrand = normalizeBrandSpec({ name: { words: ["alpha"] } });
+  const advMatcher = compileMatcher(advBrand, [
+    { from: `${"a".repeat(500)}b`, to: "replacement" },
+    { from: `${"a".repeat(250)}c`, to: "replacement2" },
+  ]);
+  const advText = `${"a".repeat(200_000)} ${"a".repeat(500)}b`;
+  matchText(`${"a".repeat(2_000)} ${"a".repeat(500)}b`, advMatcher);
+  const a0 = performance.now();
+  const advMatches = matchText(advText, advMatcher);
+  const advMs = performance.now() - a0;
+  process.stdout.write(
+    `Matcher adversarial O(n) benchmark: 200k repeated prefix, ${advMatches.length} match in ${advMs.toFixed(2)} ms\n`,
   );
 
   if (matcherMs > 1500) {
     process.stderr.write(
       `Matcher benchmark exceeded budget: ${matcherMs.toFixed(1)} ms > 1500 ms\n`,
+    );
+    process.exit(1);
+  }
+  if (advMs > 100) {
+    process.stderr.write(
+      `Adversarial O(n) benchmark exceeded budget: ${advMs.toFixed(2)} ms > 100 ms\n`,
     );
     process.exit(1);
   }

@@ -13,3 +13,4 @@ export * from "./surface.js";
 export * from "./policy.js";
 export * from "./cluster.js";
 export * from "./rewrite.js";
+export * from "./discover.js";

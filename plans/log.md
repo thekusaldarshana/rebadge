@@ -1,7 +1,7 @@
 ---
 title: Progress log
 status: active
-updated: 2026-12-05
+updated: 2026-12-06
 ---
 
 # Progress log
@@ -19,6 +19,21 @@ Append-only, **newest first**. One entry per working session or significant chan
 Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
+
+## 2026-12-06, Antigravity, ADR acceptance + Aho-Corasick DFA upgrade + Possible Match Discovery
+
+- Updated ADRs per Kusal's review:
+  - Accepted [ADR-0001](decisions/ADR-0001-typescript-node.md) (recording Rust as planned future port target), [ADR-0003](decisions/ADR-0003-name-model-not-regex-list.md) (Aho-Corasick DFA + expanded styles + Possible Match Discovery), [ADR-0005](decisions/ADR-0005-declarative-config-only.md), [ADR-0006](decisions/ADR-0006-plans-as-executable-state.md), [ADR-0007](decisions/ADR-0007-zod-schema-library.md), and [ADR-0008](decisions/ADR-0008-format-preserving-parsers.md); kept [ADR-0004](decisions/ADR-0004-plan-artifact.md) `proposed` pending review.
+- Upgraded `@rebadge/core` matcher (`packages/core/src/matcher.ts`, `packages/core/src/tokenizer.ts`) from Prefix Trie ($O(n \cdot L)$) to a **Compressed-Alphabet Leftmost-Longest Aho-Corasick DFA** with signed row-offset `Int32Array` transitions, single-lookup `rootAsciiTrans[0..127]` root skip, zero-allocation active candidate tracking, O(1) ASCII boundary bitmasks, and lazy line/col/UTF-8 cursor tracking:
+  - Dense 10 MB (365k matches): `301.5 ms (33.2 MB/s)` → **178.7 ms (56.0 MB/s)** (1.69× faster).
+  - Sparse 10 MB realistic codebase: **72.0 ms (139.0 MB/s)**.
+  - Adversarial 200k overlapping prefix: **1.87 ms** (strict $O(n)$).
+  - 3k-file repo plan: `606.0 ms` → **509.1 ms**, RSS `279.6 MB` → **217.7 MB**.
+  - Verified exact equivalence against a naive leftmost-longest reference across 200 property-test runs.
+- Added canonical mixed-case separator styles (`train` `Acme-Cloud`, `title-snake` `Acme_Cloud`, `title-dotted` `Acme.Cloud`, `title-path` `Acme/Cloud`) in `packages/core/src/name.ts`.
+- Added **Possible Match Discovery** (`packages/core/src/discover.ts`) + comment-preserving `appendConfigOverrides` (`packages/engine/src/config.ts`) + CLI commands `rebadge discover [--accept] [--apply] [--kind ...]` and `rebadge override <add|list>` (`packages/cli/src/discover-command.ts`) + MCP tools `rebadge_discover` and `rebadge_override_add` (`packages/mcp/src/discover-tools.ts`, bringing MCP to 15 tools; extracted `session.ts` to keep `server.ts` well below the 800-line limit).
+- Verification: `pnpm check` green (70/70 unit tests, 0 lint warnings/errors, 0 suppressions, all boundaries passing), `pnpm test:corpus` green (8/8 repos, 16/16 invariants), `pnpm test:mutation` 100% (6/6 killed).
+- Next: push to private repo `thekusaldarshana/rebadge`, verify 8/8 CI matrix green, then await Kusal's go-ahead to test on his real projects (and ADR-0004 acceptance).
 
 ## 2026-12-05, Antigravity, P8.01–P8.09 (P8.10 Gate G2 held for Kusal)
 

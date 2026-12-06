@@ -13,13 +13,17 @@ export type StyleId =
   | "pascal"
   | "camel"
   | "kebab"
+  | "train"
   | "snake"
+  | "title-snake"
   | "screaming"
   | "screaming-kebab"
   | "joined-lower"
   | "joined-upper"
   | "dotted"
+  | "title-dotted"
   | "path"
+  | "title-path"
   | "scope"
   | "extra";
 
@@ -194,21 +198,26 @@ export function generateForms(name: Name): ReadonlyMap<StyleId, string> {
   const words = name.words;
   const first = words[0] ?? "";
   const rest = words.slice(1);
+  const titleWords = words.map((w) => toTitleWord(w));
   const map = new Map<StyleId, string>();
 
   map.set("display", name.display);
   map.set("display-lower", words.join(" "));
   map.set("display-upper", words.map((w) => toUpperStable(w)).join(" "));
-  map.set("pascal", words.map((w) => toTitleWord(w)).join(""));
+  map.set("pascal", titleWords.join(""));
   map.set("camel", first + rest.map((w) => toTitleWord(w)).join(""));
   map.set("kebab", words.join("-"));
+  map.set("train", titleWords.join("-"));
   map.set("snake", words.join("_"));
+  map.set("title-snake", titleWords.join("_"));
   map.set("screaming", words.map((w) => toUpperStable(w)).join("_"));
   map.set("screaming-kebab", words.map((w) => toUpperStable(w)).join("-"));
   map.set("joined-lower", name.joined);
   map.set("joined-upper", toUpperStable(name.joined));
   map.set("dotted", words.join("."));
+  map.set("title-dotted", titleWords.join("."));
   map.set("path", words.join("/"));
+  map.set("title-path", titleWords.join("/"));
   map.set("scope", name.extras["scope"] ?? `@${name.joined}`);
 
   return map;
@@ -223,6 +232,10 @@ const STYLE_PRIORITY: readonly StyleId[] = [
   "dotted",
   "path",
   "pascal",
+  "train",
+  "title-snake",
+  "title-dotted",
+  "title-path",
   "camel",
   "joined-upper",
   "joined-lower",

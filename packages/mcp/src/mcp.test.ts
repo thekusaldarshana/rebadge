@@ -65,7 +65,7 @@ async function createTestHarness() {
 }
 
 describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
-  it("exposes all 13 tools with accurate read-only/destructive annotations, plus resources and prompts", async () => {
+  it("exposes all 15 tools with accurate read-only/destructive annotations, plus resources and prompts", async () => {
     const { client, server } = await createTestHarness();
     try {
       const toolsRes = await client.listTools();
@@ -74,6 +74,8 @@ describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
         expect.arrayContaining([
           "rebadge_inspect",
           "rebadge_plan",
+          "rebadge_discover",
+          "rebadge_override_add",
           "rebadge_review_list",
           "rebadge_review_show",
           "rebadge_decide",
@@ -267,6 +269,56 @@ describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
       expect(undone.isError).toBe(false);
       const restored = new TextDecoder().decode(await vfs.readBytes("src/app.ts"));
       expect(restored).toContain('APP_TITLE = "Acme Cloud"');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("discovers possible near-miss matches via rebadge_discover and saves overrides via rebadge_override_add", async () => {
+    const { client, server, vfs } = await createTestHarness();
+    try {
+      await vfs.writeBytesAtomic(
+        "rebadge.jsonc",
+        new TextEncoder().encode(
+          '// MCP config comment\n{\n  "version": 1,\n  "from": { "name": "Acme Cloud" },\n  "to": { "name": "North Star" }\n}\n',
+        ),
+      );
+      await vfs.writeBytesAtomic(
+        "src/extra.ts",
+        new TextEncoder().encode(
+          'export const k = "acme__Cloud";\nexport const u = "myacmecloudapp";\n',
+        ),
+      );
+
+      const discovered = await callJsonTool(client, "rebadge_discover", {});
+      expect(discovered.isError).toBe(false);
+      const matches = discovered.json.possibleMatches as { text: string; suggestedTo: string }[];
+      expect(matches.map((m) => [m.text, m.suggestedTo])).toEqual(
+        expect.arrayContaining([
+          ["acme__Cloud", "north__Star"],
+          ["myacmecloudapp", "mynorthstarapp"],
+        ]),
+      );
+
+      const saved = await callJsonTool(client, "rebadge_override_add", {
+        overrides: matches.map((m) => ({
+          from: m.text,
+          to: m.suggestedTo,
+          reason: "MCP accepted",
+        })),
+      });
+      expect(saved.isError).toBe(false);
+      expect(saved.json.added).toBe(2);
+
+      const cfgText = new TextDecoder().decode(await vfs.readBytes("rebadge.jsonc"));
+      expect(cfgText).toContain("// MCP config comment");
+      expect(cfgText).toContain('"acme__Cloud"');
+
+      // After adding overrides, rebadge_discover reports 0 remaining possible matches
+      const after = await callJsonTool(client, "rebadge_discover", {});
+      expect(after.isError).toBe(false);
+      expect(after.json.totalCount).toBe(0);
     } finally {
       await client.close();
       await server.close();

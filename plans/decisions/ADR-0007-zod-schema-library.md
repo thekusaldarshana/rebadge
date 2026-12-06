@@ -1,7 +1,7 @@
 ---
 title: ADR-0007 Schema validation and JSON Schema generation with Zod v4
-status: proposed
-updated: 2026-12-05
+status: accepted
+updated: 2026-12-06
 ---
 
 # ADR-0007: Schema validation and JSON Schema generation with Zod v4

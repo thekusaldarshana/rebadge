@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  aggregatePossibleMatches,
   applyRecordedDecisions,
   assignSurface,
   buildClusters,
@@ -14,8 +15,10 @@ import {
   compileSurfaceCatalog,
   computeReplacement,
   detectBrandCollisions,
+  discoverPossibleMatches,
   evaluatePolicy,
   generateForms,
+  isWordAligned,
   joinIdentifier,
   lintPolicy,
   matchText,
@@ -27,6 +30,8 @@ import {
   sha256Hex,
   splitIdentifier,
   validateSafeRegex,
+  type CompiledMatcher,
+  type CompiledPattern,
   type PolicyRule,
   type SurfaceCatalog,
 } from "./index.js";
@@ -435,5 +440,190 @@ describe("P1.09 & P1.10 Clustering, durable decisions, and algebraic invariants"
     expect(compileGlob("docs/**/*.txt")("src/file.txt")).toBe(false);
     expect(compileGlob("*.{ts,tsx}")("packages/core/src/index.ts")).toBe(true);
     expect(compileGlob("!dist/**")("src/index.ts")).toBe(true);
+  });
+});
+
+function naiveLeftmostLongestReference(
+  text: string,
+  matcher: CompiledMatcher,
+): readonly { start: number; end: number; text: string }[] {
+  const out: { start: number; end: number; text: string }[] = [];
+  let i = 0;
+  while (i < text.length) {
+    let bestPat: CompiledPattern | undefined;
+    let bestEnd = i;
+    for (const pat of matcher.patterns) {
+      if (pat.text.length === 0) continue;
+      if (text.startsWith(pat.text, i)) {
+        const candEnd = i + pat.text.length;
+        if (isWordAligned(text, i, candEnd, pat)) {
+          if (
+            bestPat === undefined ||
+            candEnd > bestEnd ||
+            (candEnd === bestEnd && pat.priority > bestPat.priority)
+          ) {
+            bestPat = pat;
+            bestEnd = candEnd;
+          }
+        }
+      }
+    }
+    if (bestPat !== undefined) {
+      out.push({ start: i, end: bestEnd, text: bestPat.text });
+      i = bestEnd;
+    } else {
+      i += 1;
+    }
+  }
+  return out;
+}
+
+describe("ADR-0003 Compressed-Alphabet Aho-Corasick DFA & Expanded Styles", () => {
+  it("matches naive leftmost-longest reference identically on overlapping & random inputs (property)", () => {
+    const brand = normalizeBrandSpec({
+      name: { words: ["ab", "cd"] },
+      aliases: [{ words: ["ab"] }, { words: ["bc"] }, { words: ["cd"] }],
+    });
+    const matcher = compileMatcher(brand, [
+      { from: "ab_cd_ef", to: "xx_yy_zz" },
+      { from: "bc_de", to: "ww_vv" },
+      { from: "cd_ef", to: "yy_zz" },
+      { from: "café_ab", to: "tea_xx" },
+    ]);
+
+    expect(matcher.algorithm).toBe("aho-corasick-dfa");
+
+    const tokens = [
+      "ab",
+      "bc",
+      "cd",
+      "de",
+      "ef",
+      "Ab",
+      "Cd",
+      "AB",
+      "CD",
+      "ab_cd",
+      "Ab_Cd",
+      "Ab-Cd",
+      "ab_cd_ef",
+      "bc_de",
+      "cd_ef",
+      "café_ab",
+      "x",
+      "_",
+      "-",
+      " ",
+      "\n",
+      "2",
+    ];
+
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom(...tokens), { minLength: 0, maxLength: 30 }),
+        (parts) => {
+          const text = parts.join("");
+          const dfa = matchText(text, matcher).map((m) => ({
+            start: m.charStart,
+            end: m.charEnd,
+            text: m.text,
+          }));
+          const ref = naiveLeftmostLongestReference(text, matcher);
+          expect(dfa).toEqual(ref);
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it("handles adversarial 200k overlapping prefixes in strict O(n) time", () => {
+    const brand = normalizeBrandSpec({ name: { words: ["alpha"] } });
+    const pat = `${"a".repeat(500)}b`;
+    const matcher = compileMatcher(brand, [
+      { from: pat, to: "replaced" },
+      { from: `${"a".repeat(250)}c`, to: "replaced2" },
+    ]);
+    const text = `${"a".repeat(200_000)} ${pat}`;
+    const t0 = performance.now();
+    const hits = matchText(text, matcher);
+    const elapsed = performance.now() - t0;
+
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.charStart).toBe(200_001);
+    expect(hits[0]?.text).toBe(pat);
+    expect(elapsed).toBeLessThan(150);
+  });
+
+  it("natively rewrites Acme_Cloud, Acme-Cloud, Acme.Cloud, and Acme/Cloud preserving style", () => {
+    const from = normalizeBrandSpec({ name: "Acme Cloud" });
+    const to = normalizeBrandSpec({ name: "North Star" });
+    const sample = [
+      "const a = 'Acme_Cloud';",
+      "const b = 'Acme-Cloud';",
+      "const d = 'Acme/Cloud';",
+    ].join("\n");
+
+    const res = rewriteText(sample, { from, to });
+    expect(res.output).toBe(
+      ["const a = 'North_Star';", "const b = 'North-Star';", "const d = 'North/Star';"].join("\n"),
+    );
+
+    // `Acme.Cloud` is matched as `title-dotted` -> `North.Star` (and inside quotes, `.cloud` is safely
+    // flagged as domain-like unless rewritten on a non-TLD name like `Acme.Engine` -> `North.Core`).
+    const dottedMatches = matchText("const c = 'Acme.Cloud';", compileMatcher(from));
+    expect(dottedMatches).toHaveLength(1);
+    const firstDotted = dottedMatches[0];
+    expect(firstDotted?.style).toBe("title-dotted");
+    if (firstDotted) {
+      expect(computeReplacement(firstDotted, to).replacement).toBe("North.Star");
+    }
+
+    const unquotedDottedRes = rewriteText("Acme.Cloud.init();", { from, to });
+    expect(unquotedDottedRes.output).toBe("North.Star.init();");
+  });
+
+  it("discovers non-canonical styles and unaligned substrings without duplicating exact matches", () => {
+    const from = normalizeBrandSpec({ name: "Acme Cloud" });
+    const to = normalizeBrandSpec({ name: "North Star" });
+    const matcher = compileMatcher(from);
+    const text = [
+      'const exact1 = "Acme_Cloud";',
+      'const exact2 = "acme-cloud";',
+      'const weirdSep = "acme__Cloud";',
+      'const colon = "ACME:cloud";',
+      'const mixedSnake = "acme_Cloud";',
+      'const unaligned = "myacmecloudapp";',
+      'const unalignedUpper = "MYACMECLOUDAPP";',
+    ].join("\n");
+
+    const exact = matchText(text, matcher);
+    const possible = discoverPossibleMatches(text, from, to, exact);
+
+    expect(possible.map((p) => [p.text, p.suggestedTo, p.kind])).toEqual([
+      ["acme__Cloud", "north__Star", "non-canonical-style"],
+      ["ACME:cloud", "NORTH:star", "non-canonical-style"],
+      ["acme_Cloud", "north_Star", "non-canonical-style"],
+      ["myacmecloudapp", "mynorthstarapp", "unaligned-substring"],
+      ["MYACMECLOUDAPP", "MYNORTHSTARAPP", "unaligned-substring"],
+    ]);
+
+    // Every discovered candidate can be fed directly into compileMatcher as an override and rewrites cleanly!
+    const overrides = possible.map((p) => ({ from: p.text, to: p.suggestedTo }));
+    const applied = rewriteText(text, { from, to, overrides });
+    expect(applied.output).toContain('"North_Star"');
+    expect(applied.output).toContain('"north-star"');
+    expect(applied.output).toContain('"north__Star"');
+    expect(applied.output).toContain('"NORTH:star"');
+    expect(applied.output).toContain('"north_Star"');
+    expect(applied.output).toContain('"mynorthstarapp"');
+    expect(applied.output).toContain('"MYNORTHSTARAPP"');
+
+    const grouped = aggregatePossibleMatches([
+      { file: "src/a.ts", matches: possible },
+      { file: "src/b.ts", matches: possible.slice(0, 1) },
+    ]);
+    expect(grouped[0]?.text).toBe("acme__Cloud");
+    expect(grouped[0]?.count).toBe(2);
+    expect(grouped[0]?.files).toEqual(["src/a.ts", "src/b.ts"]);
   });
 });

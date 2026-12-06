@@ -29,23 +29,40 @@ const DIGIT_RE = /\p{Nd}/u;
 const WORD_CHAR_RE = /[\p{L}\p{Nd}]/u;
 
 export function isUpperChar(ch: string): boolean {
-  return ch.length > 0 && UPPER_RE.test(ch);
+  if (ch.length === 0) return false;
+  const c = ch.charCodeAt(0);
+  if (c < 128) return c >= 65 && c <= 90;
+  return UPPER_RE.test(ch);
 }
 
 export function isLowerChar(ch: string): boolean {
-  return ch.length > 0 && LOWER_RE.test(ch);
+  if (ch.length === 0) return false;
+  const c = ch.charCodeAt(0);
+  if (c < 128) return c >= 97 && c <= 122;
+  return LOWER_RE.test(ch);
 }
 
 export function isLetterChar(ch: string): boolean {
-  return ch.length > 0 && LETTER_RE.test(ch);
+  if (ch.length === 0) return false;
+  const c = ch.charCodeAt(0);
+  if (c < 128) return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+  return LETTER_RE.test(ch);
 }
 
 export function isDigitChar(ch: string): boolean {
-  return ch.length > 0 && DIGIT_RE.test(ch);
+  if (ch.length === 0) return false;
+  const c = ch.charCodeAt(0);
+  if (c < 128) return c >= 48 && c <= 57;
+  return DIGIT_RE.test(ch);
 }
 
 export function isWordChar(ch: string): boolean {
-  return ch.length > 0 && WORD_CHAR_RE.test(ch);
+  if (ch.length === 0) return false;
+  const c = ch.charCodeAt(0);
+  if (c < 128) {
+    return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+  }
+  return WORD_CHAR_RE.test(ch);
 }
 
 /**

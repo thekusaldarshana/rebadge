@@ -255,4 +255,87 @@ describe("@rebadge/cli", () => {
     expect(data.surfaceMap["runtime-state-path"]).toBeGreaterThan(0);
     expect(data.adapters.some((a) => a.adapterId === "node")).toBe(true);
   });
+
+  it("rewrites Acme_Cloud natively and supports discover --accept --apply + override add preserving JSONC comments", async () => {
+    const vfs = new MemoryFileSystem(
+      {
+        "rebadge.jsonc": [
+          "// Keep this header comment intact!",
+          "{",
+          '  "version": 1,',
+          '  "from": { "name": "Acme Cloud" },',
+          '  "to": { "name": "North Star" },',
+          '  "presets": ["oss-attribution"]',
+          "}",
+          "",
+        ].join("\n"),
+        "src/variants.ts": [
+          'export const canonicalSnake = "Acme_Cloud";',
+          'export const canonicalTrain = "Acme-Cloud";',
+          'export const nonCanonicalSep = "acme__Cloud";',
+          'export const colonStyle = "ACME:cloud";',
+          'export const unalignedId = "myacmecloudapp";',
+          'export const customLegacy = "LegacyAcmeToken";',
+          "",
+        ].join("\n"),
+      },
+      { root: "/discover-repo" },
+    );
+    const vcs = new FakeVcs({ isRepo: false });
+    const io = { vfs, vcs, isTty: false };
+
+    // 1. Add a custom exact override via CLI
+    const addOv = await execCli(
+      [
+        "override",
+        "add",
+        "LegacyAcmeToken",
+        "LegacyNorthToken",
+        "--reason",
+        "Custom token",
+        "--json",
+      ],
+      io,
+    );
+    expect(addOv.exitCode).toBe(EXIT_CODES.SUCCESS);
+
+    const listOv = await execCli(["override", "list", "--json"], io);
+    expect(listOv.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const listEnv = JsonEnvelopeSchema.parse(JSON.parse(listOv.stdout));
+    expect((listEnv.data as { overrides: { from: string }[] }).overrides[0]?.from).toBe(
+      "LegacyAcmeToken",
+    );
+
+    // 2. Discover surfaces non-canonical & unaligned near-misses (excluding Acme_Cloud & LegacyAcmeToken)
+    const disc = await execCli(["discover", "--json"], io);
+    expect(disc.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const discEnv = JsonEnvelopeSchema.parse(JSON.parse(disc.stdout));
+    const foundTexts = (
+      discEnv.data as { possibleMatches: { text: string }[] }
+    ).possibleMatches.map((m) => m.text);
+    expect(foundTexts).toEqual(
+      expect.arrayContaining(["acme__Cloud", "ACME:cloud", "myacmecloudapp"]),
+    );
+    expect(foundTexts).not.toContain("Acme_Cloud");
+    expect(foundTexts).not.toContain("LegacyAcmeToken");
+
+    // 3. Accept all discovered possible matches and apply immediately
+    const accepted = await execCli(["discover", "--accept", "--apply", "--json"], io);
+    expect(accepted.exitCode).toBe(EXIT_CODES.SUCCESS);
+
+    // Verify comment preservation in rebadge.jsonc
+    const cfgAfter = new TextDecoder().decode(await vfs.readBytes("rebadge.jsonc"));
+    expect(cfgAfter).toContain("// Keep this header comment intact!");
+    expect(cfgAfter).toContain('"acme__Cloud"');
+    expect(cfgAfter).toContain('"LegacyAcmeToken"');
+
+    // Verify all canonical + custom + discovered forms were rewritten cleanly
+    const codeAfter = new TextDecoder().decode(await vfs.readBytes("src/variants.ts"));
+    expect(codeAfter).toContain('"North_Star"');
+    expect(codeAfter).toContain('"North-Star"');
+    expect(codeAfter).toContain('"north__Star"');
+    expect(codeAfter).toContain('"NORTH:star"');
+    expect(codeAfter).toContain('"mynorthstarapp"');
+    expect(codeAfter).toContain('"LegacyNorthToken"');
+  });
 });

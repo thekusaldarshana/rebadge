@@ -1,7 +1,16 @@
 /**
  * Leftmost-longest, word-aligned brand matcher (P1.03, ADR-0003).
- * Compiles all old-brand forms, aliases, extras, and exact overrides into a single
- * deterministic Trie with first-code-unit fast dispatch. Pattern input order never affects results.
+ *
+ * Uses a Compressed-Alphabet Leftmost-Longest Aho-Corasick DFA:
+ * - Alphabet compression maps all distinct code units appearing in compiled patterns to dense
+ *   equivalence classes `1..numClasses-1` (with `0` representing all non-pattern code units).
+ * - Full flat `Int32Array` transition table guarantees strict O(n) worst-case scan time with
+ *   zero backtracking, regardless of overlapping prefixes or adversarial inputs.
+ * - A minimal non-overlapping active-candidate queue resolves leftmost-longest word-aligned
+ *   matches in a single forward pass using the Aho-Corasick depth invariant
+ *   (`earliestFutureStart = (pos + 1) - depth[state]`).
+ * - Lazy line/column/UTF-8 byte-offset cursor tracking means non-matching files incur zero
+ *   cursor overhead.
  */
 import { generateBrandForms, type BrandFormEntry, type BrandSpec, type StyleId } from "./name.js";
 import { isDigitChar, isLetterChar, isLowerChar, isUpperChar, isWordChar } from "./tokenizer.js";
@@ -28,17 +37,19 @@ export interface CompiledPattern {
   readonly isAllLowerLetters: boolean;
 }
 
-interface TrieNode {
-  children: Map<number, TrieNode>;
-  pattern: CompiledPattern | undefined;
-}
-
 export interface CompiledMatcher {
+  readonly algorithm: "aho-corasick-dfa";
   readonly brand: BrandSpec;
   readonly patterns: readonly CompiledPattern[];
-  readonly root: TrieNode;
-  readonly firstCodeUnits: Uint8Array;
-  readonly firstNonAscii: ReadonlySet<number>;
+  readonly numStates: number;
+  readonly numClasses: number;
+  readonly asciiClass: Uint8Array;
+  readonly nonAsciiClass: ReadonlyMap<number, number>;
+  readonly rootAsciiTrans: Int32Array;
+  readonly trans: Int32Array;
+  readonly depth: Int32Array;
+  readonly hasOutput: Uint8Array;
+  readonly outputs: readonly (readonly CompiledPattern[] | undefined)[];
   readonly maxPatternLen: number;
 }
 
@@ -116,7 +127,8 @@ function toCompiledPattern(entry: BrandFormEntry, overrideTo?: string): Compiled
 }
 
 /**
- * Compile brand forms + exact overrides into a single deterministic Trie matcher.
+ * Compile brand forms + exact overrides into a single deterministic
+ * Compressed-Alphabet Aho-Corasick DFA. Pattern input order never affects results.
  */
 export function compileMatcher(
   brand: BrandSpec,
@@ -145,45 +157,161 @@ export function compileMatcher(
     a.text < b.text ? -1 : a.text > b.text ? 1 : b.priority - a.priority,
   );
 
-  const root: TrieNode = { children: new Map(), pattern: undefined };
-  const firstCodeUnits = new Uint8Array(128);
-  const firstNonAscii = new Set<number>();
+  // 1. Alphabet compression: assign class 0 to all unused code units,
+  //    1..asciiCount to used ASCII code units (always <= 128, fits Uint8Array),
+  //    and remaining IDs to used non-ASCII UTF-16 code units.
+  const asciiClass = new Uint8Array(128);
+  const nonAsciiClass = new Map<number, number>();
+  const usedAscii = new Set<number>();
+  const usedNonAscii = new Set<number>();
   let maxPatternLen = 0;
 
   for (const pat of patterns) {
     if (pat.text.length === 0) continue;
     if (pat.text.length > maxPatternLen) maxPatternLen = pat.text.length;
-    const firstUnit = pat.text.charCodeAt(0);
-    if (firstUnit < 128) {
-      firstCodeUnits[firstUnit] = 1;
-    } else {
-      firstNonAscii.add(firstUnit);
-    }
-
-    let node = root;
     for (let i = 0; i < pat.text.length; i++) {
-      const unit = pat.text.charCodeAt(i);
-      let next = node.children.get(unit);
-      if (!next) {
-        next = { children: new Map(), pattern: undefined };
-        node.children.set(unit, next);
+      const code = pat.text.charCodeAt(i);
+      if (code < 128) {
+        usedAscii.add(code);
+      } else {
+        usedNonAscii.add(code);
       }
-      node = next;
-    }
-    if (!node.pattern || pat.priority > node.pattern.priority) {
-      node.pattern = pat;
     }
   }
 
+  let nextClassId = 1;
+  for (const code of [...usedAscii].sort((a, b) => a - b)) {
+    asciiClass[code] = nextClassId++;
+  }
+  for (const code of [...usedNonAscii].sort((a, b) => a - b)) {
+    nonAsciiClass.set(code, nextClassId++);
+  }
+  const numClasses = nextClassId;
+
+  // 2. Build Trie over compressed character classes.
+  const trieChildren: Map<number, number>[] = [new Map()];
+  const depthList: number[] = [0];
+  const directOutput: (CompiledPattern | undefined)[] = [undefined];
+
+  for (const pat of patterns) {
+    if (pat.text.length === 0) continue;
+    let state = 0;
+    for (let i = 0; i < pat.text.length; i++) {
+      const code = pat.text.charCodeAt(i);
+      const cls = code < 128 ? (asciiClass[code] ?? 0) : (nonAsciiClass.get(code) ?? 0);
+      const children = trieChildren[state];
+      let nextState = children?.get(cls);
+      if (nextState === undefined) {
+        nextState = trieChildren.length;
+        children?.set(cls, nextState);
+        trieChildren.push(new Map());
+        depthList.push(i + 1);
+        directOutput.push(undefined);
+      }
+      state = nextState;
+    }
+    const existing = directOutput[state];
+    if (!existing || pat.priority > existing.priority) {
+      directOutput[state] = pat;
+    }
+  }
+
+  // 3. BFS to build failure links, full flat DFA transition table, and longest-first output lists.
+  const numStates = trieChildren.length;
+  const trans = new Int32Array(numStates * numClasses);
+  const fail = new Int32Array(numStates);
+  const depth = new Int32Array(depthList);
+  const hasOutput = new Uint8Array(numStates);
+  const outputs: (readonly CompiledPattern[] | undefined)[] = Array.from<
+    readonly CompiledPattern[] | undefined
+  >({ length: numStates });
+
+  const queue: number[] = [];
+  const rootChildren = trieChildren[0];
+  if (rootChildren) {
+    for (const [cls, child] of rootChildren.entries()) {
+      trans[cls] = child;
+      fail[child] = 0;
+      queue.push(child);
+    }
+  }
+
+  let qHead = 0;
+  while (qHead < queue.length) {
+    const s = queue[qHead++] ?? 0;
+    const failState = fail[s] ?? 0;
+
+    // Build longest-first output list: directOutput[s] has length depth[s], strictly longer
+    // than any suffix output inherited from failState.
+    const direct = directOutput[s];
+    const inherited = outputs[failState];
+    if (direct !== undefined && inherited !== undefined) {
+      outputs[s] = [direct, ...inherited];
+      hasOutput[s] = 1;
+    } else if (direct !== undefined) {
+      outputs[s] = [direct];
+      hasOutput[s] = 1;
+    } else if (inherited !== undefined) {
+      outputs[s] = inherited;
+      hasOutput[s] = 1;
+    }
+
+    const rowOffset = s * numClasses;
+    const failRowOffset = failState * numClasses;
+    const children = trieChildren[s];
+
+    for (let c = 0; c < numClasses; c++) {
+      const child = children?.get(c);
+      if (child !== undefined) {
+        trans[rowOffset + c] = child;
+        fail[child] = trans[failRowOffset + c] ?? 0;
+        queue.push(child);
+      } else {
+        trans[rowOffset + c] = trans[failRowOffset + c] ?? 0;
+      }
+    }
+  }
+
+  // 4. Encode DFA transitions as signed row offsets (`nextState * numClasses`, negated & minus 1
+  //    when the destination state carries pattern outputs) to eliminate inner-loop multiplications
+  //    and separate `hasOutput` loads. Also precompute single-lookup `rootAsciiTrans[0..127]`.
+  for (let i = 0; i < trans.length; i++) {
+    const targetState = trans[i] ?? 0;
+    const offset = targetState * numClasses;
+    trans[i] = hasOutput[targetState] === 1 ? -(offset + 1) : offset;
+  }
+
+  const rootAsciiTrans = new Int32Array(128);
+  for (let code = 0; code < 128; code++) {
+    rootAsciiTrans[code] = trans[asciiClass[code] ?? 0] ?? 0;
+  }
+
   return {
+    algorithm: "aho-corasick-dfa",
     brand,
     patterns,
-    root,
-    firstCodeUnits,
-    firstNonAscii,
+    numStates,
+    numClasses,
+    asciiClass,
+    nonAsciiClass,
+    rootAsciiTrans,
+    trans,
+    depth,
+    hasOutput,
+    outputs,
     maxPatternLen,
   };
 }
+
+// ASCII character classification bitmask for O(1) zero-allocation boundary checks.
+const ASCII_LOWER = 1;
+const ASCII_UPPER = 2;
+const ASCII_DIGIT = 4;
+const ASCII_LETTER = ASCII_LOWER | ASCII_UPPER;
+const ASCII_FLAGS = new Uint8Array(128);
+for (let c = 97; c <= 122; c++) ASCII_FLAGS[c] = ASCII_LOWER;
+for (let c = 65; c <= 90; c++) ASCII_FLAGS[c] = ASCII_UPPER;
+for (let c = 48; c <= 57; c++) ASCII_FLAGS[c] = ASCII_DIGIT;
 
 /**
  * Check whether a candidate match `[start, end)` is word-aligned for its style.
@@ -195,41 +323,88 @@ export function isWordAligned(
   end: number,
   pat: CompiledPattern,
 ): boolean {
-  const prevChar = getCodePointBefore(text, start);
-  const nextChar = getCodePointAt(text, end);
-
   // Left boundary check
-  if (prevChar.length > 0) {
-    if (pat.style === "scope") {
-      // `@scope` must not be preceded by a word char (e.g., user@scope.com is an email, not an npm scope)
-      if (isWordChar(prevChar)) return false;
-    } else if (pat.startsWithWordChar && isWordChar(prevChar)) {
-      const caseBoundary = isLowerChar(prevChar) && isUpperChar(pat.firstChar);
-      const digitBoundary =
-        (isDigitChar(prevChar) && isLetterChar(pat.firstChar)) ||
-        (isLetterChar(prevChar) && isDigitChar(pat.firstChar));
-      if (!caseBoundary && !digitBoundary) {
-        return false;
+  if (start > 0) {
+    const prevCode = text.charCodeAt(start - 1);
+    if (prevCode < 128) {
+      const prevFlags = ASCII_FLAGS[prevCode] ?? 0;
+      if (prevFlags !== 0) {
+        if (pat.style === "scope") return false;
+        if (pat.startsWithWordChar) {
+          const firstCode = pat.firstChar.charCodeAt(0);
+          const firstFlags = firstCode < 128 ? (ASCII_FLAGS[firstCode] ?? 0) : -1;
+          const caseBoundary =
+            (prevFlags & ASCII_LOWER) !== 0 &&
+            (firstFlags >= 0 ? (firstFlags & ASCII_UPPER) !== 0 : isUpperChar(pat.firstChar));
+          const digitBoundary =
+            ((prevFlags & ASCII_DIGIT) !== 0 &&
+              (firstFlags >= 0
+                ? (firstFlags & ASCII_LETTER) !== 0
+                : isLetterChar(pat.firstChar))) ||
+            ((prevFlags & ASCII_LETTER) !== 0 &&
+              (firstFlags >= 0 ? (firstFlags & ASCII_DIGIT) !== 0 : isDigitChar(pat.firstChar)));
+          if (!caseBoundary && !digitBoundary) {
+            return false;
+          }
+        }
+      }
+    } else {
+      const prevChar = getCodePointBefore(text, start);
+      if (pat.style === "scope") {
+        if (isWordChar(prevChar)) return false;
+      } else if (pat.startsWithWordChar && isWordChar(prevChar)) {
+        const caseBoundary = isLowerChar(prevChar) && isUpperChar(pat.firstChar);
+        const digitBoundary =
+          (isDigitChar(prevChar) && isLetterChar(pat.firstChar)) ||
+          (isLetterChar(prevChar) && isDigitChar(pat.firstChar));
+        if (!caseBoundary && !digitBoundary) {
+          return false;
+        }
       }
     }
   }
 
   // Right boundary check
-  if (nextChar.length > 0) {
-    if (pat.endsWithWordChar && isWordChar(nextChar)) {
-      if (pat.isAllUpperLetters) {
-        // ALL_CAPS followed by uppercase letter (e.g. MASKED) is mid-word;
-        // allow digit boundary (e.g. NOVA2) but ALL_CAPS+lower like ORBITa is mid-word.
-        const digitBoundary = isLetterChar(pat.lastChar) && isDigitChar(nextChar);
-        if (!digitBoundary) return false;
-      } else {
-        // lower -> Upper (e.g. orbitFeedbackUi, OrbitMemoryRevision) is a valid camel/Pascal word boundary
-        const caseBoundary = isLowerChar(pat.lastChar) && isUpperChar(nextChar);
-        const digitBoundary =
-          (isLetterChar(pat.lastChar) && isDigitChar(nextChar)) ||
-          (isDigitChar(pat.lastChar) && isLetterChar(nextChar));
-        if (!caseBoundary && !digitBoundary) {
-          return false;
+  if (end < text.length) {
+    const nextCode = text.charCodeAt(end);
+    if (nextCode < 128) {
+      const nextFlags = ASCII_FLAGS[nextCode] ?? 0;
+      if (nextFlags !== 0 && pat.endsWithWordChar) {
+        const lastCode = pat.lastChar.charCodeAt(0);
+        const lastFlags = lastCode < 128 ? (ASCII_FLAGS[lastCode] ?? 0) : -1;
+        if (pat.isAllUpperLetters) {
+          const digitBoundary =
+            (lastFlags >= 0 ? (lastFlags & ASCII_LETTER) !== 0 : isLetterChar(pat.lastChar)) &&
+            (nextFlags & ASCII_DIGIT) !== 0;
+          if (!digitBoundary) return false;
+        } else {
+          const caseBoundary =
+            (lastFlags >= 0 ? (lastFlags & ASCII_LOWER) !== 0 : isLowerChar(pat.lastChar)) &&
+            (nextFlags & ASCII_UPPER) !== 0;
+          const digitBoundary =
+            ((lastFlags >= 0 ? (lastFlags & ASCII_LETTER) !== 0 : isLetterChar(pat.lastChar)) &&
+              (nextFlags & ASCII_DIGIT) !== 0) ||
+            ((lastFlags >= 0 ? (lastFlags & ASCII_DIGIT) !== 0 : isDigitChar(pat.lastChar)) &&
+              (nextFlags & ASCII_LETTER) !== 0);
+          if (!caseBoundary && !digitBoundary) {
+            return false;
+          }
+        }
+      }
+    } else {
+      const nextChar = getCodePointAt(text, end);
+      if (pat.endsWithWordChar && isWordChar(nextChar)) {
+        if (pat.isAllUpperLetters) {
+          const digitBoundary = isLetterChar(pat.lastChar) && isDigitChar(nextChar);
+          if (!digitBoundary) return false;
+        } else {
+          const caseBoundary = isLowerChar(pat.lastChar) && isUpperChar(nextChar);
+          const digitBoundary =
+            (isLetterChar(pat.lastChar) && isDigitChar(nextChar)) ||
+            (isDigitChar(pat.lastChar) && isLetterChar(nextChar));
+          if (!caseBoundary && !digitBoundary) {
+            return false;
+          }
         }
       }
     }
@@ -260,27 +435,24 @@ function inferSingleWordStyle(
   if (!pat.isSingleWord || pat.overrideTo !== undefined || pat.style === "scope") {
     return pat.style;
   }
-  const prev = getCodePointBefore(text, start);
-  const next = getCodePointAt(text, end);
+  const prevCode = start > 0 ? text.charCodeAt(start - 1) : -1;
+  const nextCode = end < text.length ? text.charCodeAt(end) : -1;
 
   if (pat.isAllUpperLetters) {
-    if (prev === "-" || next === "-") return "screaming-kebab";
-    if (prev === "_" || next === "_") return "joined-upper";
+    if (prevCode === 45 || nextCode === 45) return "screaming-kebab";
+    if (prevCode === 95 || nextCode === 95) return "joined-upper";
     return "joined-upper";
   }
 
   if (pat.isAllLowerLetters) {
-    if (prev === "-" || next === "-") return "kebab";
-    if (prev === "_" || next === "_") return "snake";
-    if (prev === "." || next === ".") return "joined-lower";
-    if (prev === "/" || next === "/") return "kebab";
-    if (isUpperChar(next)) return "camel";
+    if (prevCode === 45 || nextCode === 45) return "kebab";
+    if (prevCode === 95 || nextCode === 95) return "snake";
+    if (prevCode === 46 || nextCode === 46) return "joined-lower";
+    if (prevCode === 47 || nextCode === 47) return "kebab";
     return "camel";
   }
 
-  // TitleCase single word (e.g. "Nova")
   if (isUpperChar(pat.firstChar)) {
-    if (isWordChar(prev) || isWordChar(next)) return "pascal";
     return "pascal";
   }
 
@@ -288,112 +460,189 @@ function inferSingleWordStyle(
 }
 
 /**
- * Scan text using leftmost-longest word-aligned matching.
- * Single linear pass tracking byte offsets and 1-based line/column numbers.
+ * Scan text using the Compressed-Alphabet Leftmost-Longest Aho-Corasick DFA.
+ * Strict O(n) worst-case time complexity, zero backtracking, lazy line/col/UTF-8 cursor tracking.
  */
 export function matchText(text: string, matcher: CompiledMatcher): RawMatch[] {
   const results: RawMatch[] = [];
-  if (text.length === 0 || matcher.maxPatternLen === 0) return results;
-
-  const { root, firstCodeUnits, firstNonAscii } = matcher;
   const len = text.length;
+  if (len === 0 || matcher.maxPatternLen === 0) return results;
 
-  let i = 0;
-  let byteOffset = 0;
-  let line = 1;
-  let column = 1;
+  const { asciiClass, nonAsciiClass, rootAsciiTrans, trans, depth, outputs, numClasses } = matcher;
+  const hasNonAscii = nonAsciiClass.size > 0;
 
-  const advanceTo = (target: number): void => {
-    while (i < target) {
-      const code = text.charCodeAt(i);
+  // Lazy cursor state: only advanced when a confirmed match is emitted.
+  let cursorPos = 0;
+  let cursorByteOffset = 0;
+  let cursorLine = 1;
+  let cursorColumn = 1;
+
+  const advanceCursorTo = (target: number): void => {
+    while (cursorPos < target) {
+      const code = text.charCodeAt(cursorPos);
       if (code === 10) {
-        line += 1;
-        column = 1;
-        byteOffset += 1;
-        i += 1;
+        cursorLine += 1;
+        cursorColumn = 1;
+        cursorByteOffset += 1;
+        cursorPos += 1;
       } else if (code < 128) {
-        column += 1;
-        byteOffset += 1;
-        i += 1;
+        cursorColumn += 1;
+        cursorByteOffset += 1;
+        cursorPos += 1;
       } else {
-        const { bytes, step } = charUtf8Bytes(text, i);
-        column += 1;
-        byteOffset += bytes;
-        i += step;
+        const { bytes, step } = charUtf8Bytes(text, cursorPos);
+        cursorColumn += 1;
+        cursorByteOffset += bytes;
+        cursorPos += step;
       }
     }
   };
 
-  while (i < len) {
-    const firstUnit = text.charCodeAt(i);
-    const couldStart =
-      firstUnit < 128 ? firstCodeUnits[firstUnit] === 1 : firstNonAscii.has(firstUnit);
+  // Zero-allocation parallel arrays for the strictly non-overlapping active candidate chain:
+  // consumedUntil <= activeStart[h] < activeEnd[h] <= activeStart[h+1] ...
+  const activeStart: number[] = [];
+  const activeEnd: number[] = [];
+  const activePat: CompiledPattern[] = [];
+  let activeHead = 0;
+  let activeLen = 0;
+  let consumedUntil = 0;
 
-    if (couldStart) {
-      let node: TrieNode | undefined = root;
-      let bestPat: CompiledPattern | undefined;
-      let bestEnd = i;
+  const emitAt = (idx: number): void => {
+    const start = activeStart[idx] ?? 0;
+    const end = activeEnd[idx] ?? 0;
+    const pat = activePat[idx];
+    if (!pat) return;
 
-      for (let j = i; j < len; j++) {
-        node = node.children.get(text.charCodeAt(j));
-        if (!node) break;
-        if (node.pattern !== undefined) {
-          const candEnd = j + 1;
-          if (isWordAligned(text, i, candEnd, node.pattern)) {
-            if (
-              bestPat === undefined ||
-              candEnd > bestEnd ||
-              (candEnd === bestEnd && node.pattern.priority > bestPat.priority)
-            ) {
-              bestPat = node.pattern;
-              bestEnd = candEnd;
+    advanceCursorTo(start);
+    const matchByteStart = cursorByteOffset;
+    const matchLine = cursorLine;
+    const matchColumn = cursorColumn;
+    advanceCursorTo(end);
+
+    const resolvedStyle = inferSingleWordStyle(text, start, end, pat);
+    results.push({
+      charStart: start,
+      charEnd: end,
+      byteStart: matchByteStart,
+      byteEnd: cursorByteOffset,
+      line: matchLine,
+      column: matchColumn,
+      text: pat.text,
+      style: resolvedStyle,
+      nameRef: pat.nameRef,
+      isSingleWord: pat.isSingleWord,
+      ...(pat.extraKey !== undefined ? { extraKey: pat.extraKey } : {}),
+      ...(pat.overrideTo !== undefined ? { overrideTo: pat.overrideTo } : {}),
+    });
+    consumedUntil = end;
+  };
+
+  const flushBefore = (earliestFutureStart: number): void => {
+    while (activeHead < activeLen) {
+      if (earliestFutureStart <= (activeStart[activeHead] ?? 0)) break;
+      emitAt(activeHead);
+      activeHead += 1;
+    }
+    if (activeHead === activeLen) {
+      activeHead = 0;
+      activeLen = 0;
+    }
+  };
+
+  // `stateOffset` stores `stateId * numClasses` (0 = root).
+  let stateOffset = 0;
+  let pos = 0;
+
+  while (pos < len) {
+    let encodedNext = 0;
+
+    // Ultra-fast skip loop at root with no pending candidates:
+    // 1 single Int32Array lookup directly from ASCII charCode, zero multiplications, zero cursor updates.
+    if (stateOffset === 0 && activeHead === activeLen) {
+      while (pos < len) {
+        const code = text.charCodeAt(pos);
+        encodedNext =
+          code < 128
+            ? (rootAsciiTrans[code] ?? 0)
+            : hasNonAscii
+              ? (trans[nonAsciiClass.get(code) ?? 0] ?? 0)
+              : 0;
+        if (encodedNext !== 0) break;
+        pos += 1;
+      }
+      if (pos >= len) break;
+    } else {
+      const code = text.charCodeAt(pos);
+      const cls =
+        code < 128 ? (asciiClass[code] ?? 0) : hasNonAscii ? (nonAsciiClass.get(code) ?? 0) : 0;
+      encodedNext = trans[stateOffset + cls] ?? 0;
+    }
+
+    const end = pos + 1;
+
+    if (encodedNext >= 0) {
+      stateOffset = encodedNext;
+    } else {
+      stateOffset = -encodedNext - 1;
+      const stateId = (stateOffset / numClasses) | 0;
+      const pats = outputs[stateId];
+      if (pats) {
+        for (let pIdx = 0; pIdx < pats.length; pIdx++) {
+          const pat = pats[pIdx];
+          if (!pat) continue;
+          const start = end - pat.text.length;
+          if (start < consumedUntil) continue;
+
+          let covered = false;
+          let k = activeLen - 1;
+          while (k >= activeHead) {
+            const eStart = activeStart[k] ?? 0;
+            if (eStart <= start) {
+              if (eStart < start && start < (activeEnd[k] ?? 0)) {
+                covered = true;
+              }
+              break;
             }
+            k -= 1;
           }
+          if (covered) continue;
+
+          if (!isWordAligned(text, start, end, pat)) continue;
+
+          if (k < activeHead) {
+            activeStart[activeHead] = start;
+            activeEnd[activeHead] = end;
+            activePat[activeHead] = pat;
+            activeLen = activeHead + 1;
+          } else if (activeStart[k] === start) {
+            activeEnd[k] = end;
+            activePat[k] = pat;
+            activeLen = k + 1;
+          } else {
+            const slot = k + 1;
+            activeStart[slot] = start;
+            activeEnd[slot] = end;
+            activePat[slot] = pat;
+            activeLen = slot + 1;
+          }
+          break;
         }
       }
+    }
 
-      if (bestPat !== undefined) {
-        const matchStart = i;
-        const matchByteStart = byteOffset;
-        const matchLine = line;
-        const matchColumn = column;
-        const resolvedStyle = inferSingleWordStyle(text, matchStart, bestEnd, bestPat);
-
-        advanceTo(bestEnd);
-
-        results.push({
-          charStart: matchStart,
-          charEnd: bestEnd,
-          byteStart: matchByteStart,
-          byteEnd: byteOffset,
-          line: matchLine,
-          column: matchColumn,
-          text: bestPat.text,
-          style: resolvedStyle,
-          nameRef: bestPat.nameRef,
-          isSingleWord: bestPat.isSingleWord,
-          ...(bestPat.extraKey !== undefined ? { extraKey: bestPat.extraKey } : {}),
-          ...(bestPat.overrideTo !== undefined ? { overrideTo: bestPat.overrideTo } : {}),
-        });
-        continue;
+    if (activeHead < activeLen) {
+      const stateId = stateOffset === 0 ? 0 : (stateOffset / numClasses) | 0;
+      const earliestFutureStart = end - (depth[stateId] ?? 0);
+      if (earliestFutureStart > (activeStart[activeHead] ?? 0)) {
+        flushBefore(earliestFutureStart);
       }
     }
 
-    if (firstUnit === 10) {
-      line += 1;
-      column = 1;
-      byteOffset += 1;
-      i += 1;
-    } else if (firstUnit < 128) {
-      column += 1;
-      byteOffset += 1;
-      i += 1;
-    } else {
-      const { bytes, step } = charUtf8Bytes(text, i);
-      column += 1;
-      byteOffset += bytes;
-      i += step;
-    }
+    pos += 1;
+  }
+
+  if (activeHead < activeLen) {
+    flushBefore(len + 1);
   }
 
   return results;

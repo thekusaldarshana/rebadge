@@ -180,6 +180,11 @@ export function formatPlanSummary(
       `  ${s.dim("Regenerate")}    ${plan.regenerate.length} lockfile(s) (opt-in via --regenerate)`,
     );
   }
+  if (result.possibleMatches.length > 0) {
+    lines.push(
+      `  ${s.dim("Possible")}      ${s.cyan(`${result.possibleMatches.length} near-miss candidate(s)`)}  → rebadge discover`,
+    );
+  }
   appendNextLines(lines, next, s);
   return `${lines.join("\n")}\n`;
 }
@@ -409,6 +414,8 @@ Usage:
 Commands:
   init                Detect brand & ecosystems, write rebadge.jsonc, show plan summary
   scan                Inspect brand surfaces, detected ecosystems, and occurrences
+  discover            Find non-canonical & near-miss brand variants (--accept, --apply, --kind)
+  override <add|list> Manage custom exact match overrides in rebadge.jsonc (preserves comments)
   doctor [ack <id>]   Report advisories (exit 6 if action advisories open) or acknowledge one
   plan                Build canonical plan (--format summary|diff|json|md, --check, --out)
   review [list|show]  Inspect open review clusters (--limit, --cursor)
@@ -440,13 +447,14 @@ export const AGENT_DOCS_SNIPPET = `# Rebadge Agent Workflow
 
 Use \`rebadge\` in JSON mode (or via the MCP server) for safe, deterministic rebranding:
 
-1. \`rebadge scan --json\` — inspect brand surfaces and detected adapters (read-only).
-2. \`rebadge plan --json\` — build canonical plan and get \`planHash\` + open review clusters.
-3. \`rebadge review list --json\` / \`rebadge review show <clusterId> --json\` — inspect clusters.
-4. \`rebadge decide <clusterId> --as protect|rewrite --reason "<why>" --by agent --json\` — persist decisions.
-5. \`rebadge doctor --json\` — review advisories; stop and ask a human for any \`needsHuman: true\` item.
-6. \`rebadge apply --plan-hash <planHash> --json\` — apply transactionally (lockfiles untouched unless \`--regenerate\`).
-7. \`rebadge verify --json\` — verify 0 leftovers and idempotence (use \`rebadge undo\` to revert byte-for-byte).
+1. \`rebadge scan --json\` — inspect brand surfaces, detected adapters, and possible matches (read-only).
+2. \`rebadge discover --json\` — inspect non-canonical/near-miss variants; add desired ones via \`rebadge override add "<from>" "<to>"\` or \`rebadge discover --accept\`.
+3. \`rebadge plan --json\` — build canonical plan and get \`planHash\` + open review clusters.
+4. \`rebadge review list --json\` / \`rebadge review show <clusterId> --json\` — inspect clusters.
+5. \`rebadge decide <clusterId> --as protect|rewrite --reason "<why>" --by agent --json\` — persist decisions.
+6. \`rebadge doctor --json\` — review advisories; stop and ask a human for any \`needsHuman: true\` item.
+7. \`rebadge apply --plan-hash <planHash> --json\` — apply transactionally (lockfiles untouched unless \`--regenerate\`).
+8. \`rebadge verify --json\` — verify 0 leftovers and idempotence (use \`rebadge undo\` to revert byte-for-byte).
 
 ## MCP Server Config
 

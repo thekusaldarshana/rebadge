@@ -10,19 +10,28 @@ For example, `"Acme Cloud"` → `"North Star"` automatically compiles every stan
 
 | `StyleId` | `"Acme Cloud"` | `"North Star"` |
 | --- | --- | --- |
-| `title` | `Acme Cloud` | `North Star` |
-| `lower-space` | `acme cloud` | `north star` |
-| `upper-space` | `ACME CLOUD` | `NORTH STAR` |
+| `display` | `Acme Cloud` | `North Star` |
+| `display-lower` | `acme cloud` | `north star` |
+| `display-upper` | `ACME CLOUD` | `NORTH STAR` |
 | `pascal` | `AcmeCloud` | `NorthStar` |
 | `camel` | `acmeCloud` | `northStar` |
 | `kebab` | `acme-cloud` | `north-star` |
+| `train` | `Acme-Cloud` | `North-Star` |
 | `snake` | `acme_cloud` | `north_star` |
-| `screaming-snake` | `ACME_CLOUD` | `NORTH_STAR` |
-| `dot` | `acme.cloud` | `north.star` |
-| `flat` | `acmecloud` | `northstar` |
-| `upper-flat` | `ACMECLOUD` | `NORTHSTAR` |
+| `title-snake` | `Acme_Cloud` | `North_Star` |
+| `screaming` | `ACME_CLOUD` | `NORTH_STAR` |
+| `screaming-kebab` | `ACME-CLOUD` | `NORTH-STAR` |
+| `dotted` | `acme.cloud` | `north.star` |
+| `title-dotted` | `Acme.Cloud` | `North.Star` |
+| `path` | `acme/cloud` | `north/star` |
+| `title-path` | `Acme/Cloud` | `North/Star` |
+| `joined-lower` | `acmecloud` | `northstar` |
+| `joined-upper` | `ACMECLOUD` | `NORTHSTAR` |
+| `scope` | `@acmecloud` | `@northstar` |
 
-All variants (across primary name, aliases, and explicit overrides) are compiled into a single **leftmost-longest, word-aligned Trie matcher** (`packages/core/src/matcher.ts`). Word-boundary alignment ensures `"Beacon"` matches `"Beacon"` and `beacon-cli`, but **never** corrupts unrelated substrings like `radiobeacon`.
+All exact variants (across primary name, aliases, extras, and custom `overrides`) are compiled into a single **Compressed-Alphabet Leftmost-Longest Aho-Corasick DFA** (`packages/core/src/matcher.ts`) with strict $O(n)$ worst-case time complexity. Word-boundary alignment ensures `"Beacon"` matches `"Beacon"` and `beacon-cli`, but **never** corrupts unrelated substrings like `radiobeacon`.
+
+For non-canonical variants (e.g., `acme__Cloud`, `ACME:cloud`, `acme_Cloud`) or unaligned substrings (`myacmecloudapp`), `rebadge` runs a read-only **Possible Match Discovery** pass (`rebadge discover`). Candidates are reported with casing- and separator-preserving replacement suggestions so you can review and opt into them via `rebadge discover --accept [--apply]` or add custom matches anytime via `rebadge override add "<from>" "<to>"`.
 
 ## 2. Surfaces & FileKinds
 

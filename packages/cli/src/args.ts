@@ -7,6 +7,8 @@ import { RebadgeError } from "@rebadge/core";
 export const KNOWN_COMMANDS = new Set([
   "init",
   "scan",
+  "discover",
+  "override",
   "doctor",
   "plan",
   "review",
@@ -66,6 +68,9 @@ export interface ParsedCliArgs {
     readonly snapshotOnly: boolean;
     readonly deleteBranch: boolean;
     readonly dryRun: boolean;
+    readonly accept: boolean;
+    readonly apply: boolean;
+    readonly kind?: string;
   };
 }
 
@@ -149,6 +154,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         "snapshot-only": { type: "boolean", default: false },
         "delete-branch": { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
+        accept: { type: "boolean", default: false },
+        apply: { type: "boolean", default: false },
+        kind: { type: "string" },
       },
     });
   } catch (err) {
@@ -227,6 +235,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   const upstream = getString(values.upstream);
   const branch = getString(values.branch);
   const ref = getString(values.ref);
+  const kind = getString(values.kind);
 
   return {
     command,
@@ -271,6 +280,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       snapshotOnly: getBool(values["snapshot-only"]),
       deleteBranch: getBool(values["delete-branch"]),
       dryRun: getBool(values["dry-run"]),
+      accept: getBool(values.accept),
+      apply: getBool(values.apply),
+      ...(kind !== undefined ? { kind } : {}),
     },
   };
 }

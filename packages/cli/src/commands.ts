@@ -45,6 +45,7 @@ import {
   type NextAction,
   type Styler,
 } from "./output.js";
+import { handleDiscoverCommand, handleOverrideCommand } from "./discover-command.js";
 import { handleDecideCommand, handleReviewCommand } from "./review-commands.js";
 import { handleSyncCommand } from "./sync-command.js";
 
@@ -110,6 +111,12 @@ export function planNextActions(res: PlanBuildResult): readonly NextAction[] {
     actions.push({
       command: "rebadge doctor",
       why: `inspect ${res.plan.summary.actionAdvisories} open action advisory(ies)`,
+    });
+  }
+  if (res.possibleMatches.length > 0) {
+    actions.push({
+      command: "rebadge discover",
+      why: `inspect ${res.possibleMatches.length} possible near-miss brand variant(s)`,
     });
   }
   if (actions.length === 0) {
@@ -304,6 +311,7 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
             adapters: planRes.adapterDetections,
             clusters: planRes.clusters.slice(0, flags.limit ?? 50),
             advisories: planRes.plan.advisories,
+            possibleMatches: planRes.possibleMatches.slice(0, flags.limit ?? 50),
           }
         : planRes.plan;
 
@@ -624,6 +632,14 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
       envelope: buildSuccessEnvelope("mcp", { started: true }, []),
       humanText: "",
     };
+  }
+
+  if (command === "discover") {
+    return handleDiscoverCommand(ctx);
+  }
+
+  if (command === "override") {
+    return handleOverrideCommand(ctx);
   }
 
   if (command === "sync") {

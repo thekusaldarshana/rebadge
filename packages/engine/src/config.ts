@@ -405,6 +405,98 @@ export async function appendAdvisoryAcknowledgement(
   };
 }
 
+export interface AppendOverridesResult {
+  readonly configPath: string;
+  readonly added: number;
+  readonly updated: number;
+  readonly total: number;
+  readonly overrides: readonly ExactOverride[];
+}
+
+/**
+ * Append or update exact match overrides in `rebadge.jsonc` while preserving comments and formatting.
+ */
+export async function appendConfigOverrides(
+  vfs: FileSystem,
+  newOverrides: readonly ExactOverride[],
+  configPath = DEFAULT_CONFIG_PATH,
+): Promise<AppendOverridesResult> {
+  if (!(await vfs.exists(configPath))) {
+    throw new RebadgeError({
+      code: "E_CONFIG_NOT_FOUND",
+      message: `Configuration file "${configPath}" was not found.`,
+      remediation: 'Run `rebadge init --from "<Old>" --to "<New>"` before saving overrides.',
+    });
+  }
+
+  const bytes = await vfs.readBytes(configPath);
+  const decoded = decodeBytes(bytes);
+  if (decoded.text === undefined) {
+    throw new RebadgeError({
+      code: "E_CONFIG_INVALID",
+      message: `Config file "${configPath}" is not valid UTF-8 text.`,
+      remediation: `Save "${configPath}" as UTF-8 JSONC.`,
+    });
+  }
+
+  const raw = decoded.text;
+  const parsed = RebadgeConfigSchema.safeParse(parseJsoncStrict(raw, configPath));
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
+      .join("; ");
+    throw new RebadgeError({
+      code: "E_CONFIG_INVALID",
+      message: `Invalid rebadge configuration: ${issues}`,
+      remediation: "Check rebadge.jsonc against `rebadge schema config`.",
+    });
+  }
+
+  const currentOverrides: ExactOverride[] = (parsed.data.overrides ?? []).map((o) => ({
+    from: o.from,
+    to: o.to,
+    ...(o.reason !== undefined ? { reason: o.reason } : {}),
+  }));
+
+  let added = 0;
+  let updated = 0;
+  for (const ov of newOverrides) {
+    if (ov.from.length === 0 || ov.to.length === 0) continue;
+    const entry: ExactOverride = {
+      from: ov.from,
+      to: ov.to,
+      ...(ov.reason !== undefined && ov.reason.length > 0 ? { reason: ov.reason } : {}),
+    };
+    const idx = currentOverrides.findIndex((existing) => existing.from === ov.from);
+    if (idx >= 0) {
+      currentOverrides[idx] = entry;
+      updated += 1;
+    } else {
+      currentOverrides.push(entry);
+      added += 1;
+    }
+  }
+
+  const edits = modify(raw, ["overrides"], currentOverrides, {
+    formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" },
+  });
+  const nextText = applyEdits(raw, edits);
+  const finalText = nextText.endsWith("\n") ? nextText : `${nextText}\n`;
+
+  // Validate post-edit JSONC before writing
+  RebadgeConfigSchema.parse(parseJsoncStrict(finalText, configPath));
+
+  await vfs.writeBytesAtomic(configPath, new TextEncoder().encode(finalText));
+
+  return {
+    configPath,
+    added,
+    updated,
+    total: currentOverrides.length,
+    overrides: currentOverrides,
+  };
+}
+
 export interface DetectedBrandCandidate {
   readonly name: string;
   readonly source: string;
