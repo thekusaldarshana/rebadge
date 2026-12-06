@@ -11,6 +11,7 @@ export const KNOWN_COMMANDS = new Set([
   "override",
   "doctor",
   "plan",
+  "diff",
   "review",
   "decide",
   "apply",
@@ -68,6 +69,8 @@ export interface ParsedCliArgs {
     readonly snapshotOnly: boolean;
     readonly deleteBranch: boolean;
     readonly dryRun: boolean;
+    readonly diff: boolean;
+    readonly stat: boolean;
     readonly accept: boolean;
     readonly apply: boolean;
     readonly kind?: string;
@@ -154,6 +157,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         "snapshot-only": { type: "boolean", default: false },
         "delete-branch": { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
+        diff: { type: "boolean", default: false },
+        stat: { type: "boolean", default: false },
         accept: { type: "boolean", default: false },
         apply: { type: "boolean", default: false },
         kind: { type: "string" },
@@ -280,6 +285,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       snapshotOnly: getBool(values["snapshot-only"]),
       deleteBranch: getBool(values["delete-branch"]),
       dryRun: getBool(values["dry-run"]),
+      diff: getBool(values.diff),
+      stat: getBool(values.stat),
       accept: getBool(values.accept),
       apply: getBool(values.apply),
       ...(kind !== undefined ? { kind } : {}),

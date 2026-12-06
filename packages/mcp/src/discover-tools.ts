@@ -1,13 +1,16 @@
 /**
- * MCP tools for Possible Match Discovery (`rebadge_discover`) and custom exact overrides
- * (`rebadge_override_add`) preserving JSONC comments (ADR-0003).
+ * MCP tools for Possible Match Discovery (`rebadge_discover`), custom exact overrides
+ * (`rebadge_override_add`), and pre-apply diff inspection (`rebadge_diff`) (ADR-0003, ADR-0004).
  */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   appendConfigOverrides,
   buildPlan,
+  computePlanDiff,
+  computePlanDiffFromArtifact,
   DEFAULT_CONFIG_PATH,
+  loadPlanArtifact,
   type BuildPlanOptions,
   type FileSystem,
 } from "@rebadge/engine";
@@ -40,6 +43,72 @@ const WRITE_CONFIG_HINTS = {
 
 export function registerDiscoverTools(server: McpServer, deps: DiscoverToolsDeps): void {
   const { root, vfs, makePlanInput } = deps;
+
+  server.registerTool(
+    "rebadge_diff",
+    {
+      title: "Preview unified diff before applying a rebrand plan",
+      description:
+        "Read-only unified diff and stat preview for the pending plan or a saved ADR-0004 plan artifact (`planPath`). Bounded by `maxLines` (default 200) for token safety.",
+      inputSchema: {
+        configPath: z.string().optional(),
+        from: z.string().optional(),
+        to: z.string().optional(),
+        presets: z.array(z.string()).optional(),
+        planPath: z.string().optional(),
+        files: z.array(z.string()).optional(),
+        statOnly: z.boolean().optional(),
+        maxLines: z.number().int().positive().max(2000).optional(),
+      },
+      annotations: READ_ONLY_HINTS,
+    },
+    async (args) => {
+      try {
+        const diffOpts = {
+          ...(args.files && args.files.length > 0 ? { files: args.files } : {}),
+          maxLines: args.maxLines ?? 200,
+        };
+        const diff = args.planPath
+          ? await computePlanDiffFromArtifact(
+              await loadPlanArtifact(vfs, safeRelPath(root, args.planPath, ".rebadge/plan.json")),
+              vfs,
+              diffOpts,
+            )
+          : computePlanDiff(await buildPlan(makePlanInput(args)), diffOpts);
+
+        return okTool({
+          ok: true,
+          kind: "diff",
+          planHash: diff.planHash,
+          stats: diff.stats,
+          statSummary: diff.statSummary,
+          files: diff.files.map((f) => ({
+            path: f.path,
+            insertions: f.insertions,
+            deletions: f.deletions,
+            editCount: f.editCount,
+            drifted: f.drifted,
+            ...(f.driftReason ? { driftReason: f.driftReason } : {}),
+          })),
+          renames: diff.renames,
+          truncated: diff.truncated,
+          omittedLines: diff.omittedLines,
+          unifiedDiff: args.statOnly ? "" : diff.unifiedDiff,
+          next:
+            diff.stats.driftedFiles > 0
+              ? [{ tool: "rebadge_plan", why: "Rebuild plan because files drifted on disk" }]
+              : [
+                  {
+                    tool: "rebadge_apply",
+                    why: `Apply verified plan ${diff.planHash}`,
+                  },
+                ],
+        });
+      } catch (err) {
+        return errorTool(err);
+      }
+    },
+  );
 
   server.registerTool(
     "rebadge_discover",

@@ -29,7 +29,7 @@ rebadge mcp --cwd /path/to/repo
 
 | Category | Names | Safety / Annotations |
 | --- | --- | --- |
-| Read-only tools | `rebadge_inspect`, `rebadge_plan`, `rebadge_discover`, `rebadge_review_list`, `rebadge_review_show`, `rebadge_verify`, `rebadge_explain`, `rebadge_sync_status`, `rebadge_sync_radar`, `rebadge_evaluate` | `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` |
+| Read-only tools | `rebadge_inspect`, `rebadge_plan`, `rebadge_diff`, `rebadge_discover`, `rebadge_review_list`, `rebadge_review_show`, `rebadge_verify`, `rebadge_explain`, `rebadge_sync_status`, `rebadge_sync_radar`, `rebadge_evaluate` | `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` |
 | Config / decision write tools | `rebadge_decide`, `rebadge_override_add` | Writes `.rebadge/decisions.jsonc` or `rebadge.jsonc` (comment-preserving); `rebadge_decide` supports `dryRun: true` |
 | Destructive tools | `rebadge_apply`, `rebadge_undo`, `rebadge_sync_run` | `destructiveHint: true`; `rebadge_apply` requires exact `planHash` |
 | Resources | `rebadge://config`, `rebadge://decisions`, `rebadge://plan`, `rebadge://advisories`, `rebadge://schemas/config` | Read-only JSON/JSON Schema resources |

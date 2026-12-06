@@ -20,6 +20,18 @@ Back to [plan](plan.md) · rules in [AGENT-PROTOCOL](AGENT-PROTOCOL.md).
 
 ---
 
+## 2026-12-06, Antigravity, ADR-0004 acceptance + plan integrity verification + diff-before-apply
+
+- Accepted [ADR-0004](decisions/ADR-0004-plan-artifact.md) (all 8 ADRs 0001–0008 now `accepted` in `plans/decisions/index.md`).
+- Hardened the ADR-0004 PlanArtifact contract (`packages/engine/src/plan-artifact.ts`, wired into `plan.ts` and `apply.ts`):
+  - Extracted `computePlanHash`, `verifyPlanIntegrity` (enforced inside `applyPlan` and `loadPlanArtifact` — rejects tampered/corrupted plan JSON artifacts with `E_PLAN_INVALID`), `serializePlanArtifact` (deterministic key-sorted canonical JSON), `loadPlanArtifact`, and `checkPlanDrift`.
+- Upgraded unified diff rendering (`packages/engine/src/render.ts`):
+  - Added structured `computePlanDiff` and `computePlanDiffFromArtifact` (renders git-compatible unified diffs and `--stat` summaries directly from either an in-memory plan or a saved ADR-0004 `PlanArtifact`, with accurate multi-line LCS hunk headers, `diff --git` + `rename from`/`rename to` headers, file path filtering, `maxLines` truncation, and per-file hash drift detection).
+- Added diff-before-apply UX across CLI and MCP:
+  - CLI (`packages/cli/src/diff-apply-commands.ts`, `args.ts`, `output.ts`, `commands.ts`, `index.ts`): added top-level `rebadge diff [--plan <file>] [--stat] [--path <file>] [--limit <n>]`, colorized diff/stat formatters, `rebadge apply --diff` and `rebadge apply --dry-run`, and interactive TTY pre-apply diff preview with `[y]es / [N]o / [d] full diff` confirmation (`--yes` / `--json` / non-TTY bypasses prompt).
+  - MCP (`packages/mcp/src/discover-tools.ts`, `server.ts`): added read-only `rebadge_diff` tool (16 MCP tools total), canonical plan serialization on `rebadge_plan(savePlan: true)`, and `planPath` support on `rebadge_apply`.
+- Next: verify full test suite, corpus, mutation, and CI green, then report back to Kusal.
+
 ## 2026-12-06, Antigravity, ADR acceptance + Aho-Corasick DFA upgrade + Possible Match Discovery
 
 - Updated ADRs per Kusal's review:

@@ -65,7 +65,7 @@ async function createTestHarness() {
 }
 
 describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
-  it("exposes all 15 tools with accurate read-only/destructive annotations, plus resources and prompts", async () => {
+  it("exposes all 16 tools with accurate read-only/destructive annotations, plus resources and prompts", async () => {
     const { client, server } = await createTestHarness();
     try {
       const toolsRes = await client.listTools();
@@ -74,6 +74,7 @@ describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
         expect.arrayContaining([
           "rebadge_inspect",
           "rebadge_plan",
+          "rebadge_diff",
           "rebadge_discover",
           "rebadge_override_add",
           "rebadge_review_list",
@@ -89,6 +90,10 @@ describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
           "rebadge_evaluate",
         ]),
       );
+
+      const diffTool = toolsRes.tools.find((t) => t.name === "rebadge_diff");
+      expect(diffTool?.annotations?.readOnlyHint).toBe(true);
+      expect(diffTool?.annotations?.destructiveHint).toBe(false);
 
       const applyTool = toolsRes.tools.find((t) => t.name === "rebadge_apply");
       expect(applyTool?.annotations?.destructiveHint).toBe(true);
@@ -319,6 +324,41 @@ describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
       const after = await callJsonTool(client, "rebadge_discover", {});
       expect(after.isError).toBe(false);
       expect(after.json.totalCount).toBe(0);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("previews unified diff via rebadge_diff and applies from saved ADR-0004 planPath", async () => {
+    const { client, server, vfs } = await createTestHarness();
+    try {
+      const planned = await callJsonTool(client, "rebadge_plan", {
+        from: "Acme Cloud",
+        to: "North Star",
+        savePlan: true,
+      });
+      expect(planned.isError).toBe(false);
+      const planHash = planned.json.planHash as string;
+      expect(await vfs.exists(".rebadge/plan.json")).toBe(true);
+
+      const diffRes = await callJsonTool(client, "rebadge_diff", {
+        planPath: ".rebadge/plan.json",
+        files: ["src/app.ts"],
+      });
+      expect(diffRes.isError).toBe(false);
+      expect(diffRes.json.planHash).toBe(planHash);
+      expect(String(diffRes.json.unifiedDiff)).toContain('+export const APP_TITLE = "North Star";');
+
+      const applied = await callJsonTool(client, "rebadge_apply", {
+        planHash,
+        planPath: ".rebadge/plan.json",
+        allowOpen: true,
+      });
+      expect(applied.isError).toBe(false);
+      expect(applied.json.planHash).toBe(planHash);
+      const updated = new TextDecoder().decode(await vfs.readBytes("src/app.ts"));
+      expect(updated).toContain('APP_TITLE = "North Star"');
     } finally {
       await client.close();
       await server.close();

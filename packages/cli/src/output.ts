@@ -20,6 +20,7 @@ import {
   TOOL_VERSION,
   type ExplainTargetResult,
   type PlanBuildResult,
+  type PlanDiffResult,
   type ResolvedConfig,
   type VerifyResult,
 } from "@rebadge/engine";
@@ -396,6 +397,84 @@ export function formatEvaluate(
   return `${lines.join("\n")}\n`;
 }
 
+export function formatUnifiedDiff(diffText: string, s: Styler): string {
+  if (!diffText) return "";
+  const hasTrailingNl = diffText.endsWith("\n");
+  const rawLines = hasTrailingNl ? diffText.slice(0, -1).split("\n") : diffText.split("\n");
+  const styled = rawLines.map((line) => {
+    const safe = sanitizeTerminalText(line);
+    if (safe.startsWith("diff --git ") || safe.startsWith("--- ") || safe.startsWith("+++ ")) {
+      return s.bold(safe);
+    }
+    if (safe.startsWith("@@ ")) {
+      return s.cyan(safe);
+    }
+    if (safe.startsWith("+")) {
+      return s.green(safe);
+    }
+    if (safe.startsWith("-")) {
+      return s.red(safe);
+    }
+    if (safe.startsWith("rename from ") || safe.startsWith("rename to ")) {
+      return s.yellow(safe);
+    }
+    if (safe.startsWith("# drift:")) {
+      return s.red(safe);
+    }
+    if (safe.startsWith("... (")) {
+      return s.dim(safe);
+    }
+    return safe;
+  });
+  return styled.join("\n") + (hasTrailingNl ? "\n" : "");
+}
+
+export function formatDiffStat(diff: PlanDiffResult, s: Styler): string {
+  if (diff.stats.filesChanged === 0 && diff.stats.renames === 0) {
+    return `${s.green("No changes in plan.")}\n`;
+  }
+  const lines: string[] = [];
+  const maxPathLen = Math.min(
+    60,
+    diff.files.reduce((acc, f) => Math.max(acc, f.path.length), 0),
+  );
+  for (const f of diff.files) {
+    const padded = sanitizeTerminalText(f.path).padEnd(maxPathLen, " ");
+    if (f.drifted) {
+      lines.push(
+        `  ${padded} | ${s.red(`DRIFT (${sanitizeTerminalText(f.driftReason ?? "changed on disk")})`)}`,
+      );
+    } else {
+      const total = f.insertions + f.deletions;
+      const barUnits = Math.min(20, total);
+      const plusCount = total > 0 ? Math.round((f.insertions / total) * barUnits) : 0;
+      const minusCount = barUnits - plusCount;
+      const bar = `${s.green("+".repeat(plusCount))}${s.red("-".repeat(minusCount))}`;
+      lines.push(`  ${padded} | ${String(total).padStart(4, " ")} ${bar}`);
+    }
+  }
+  for (const r of diff.renames) {
+    lines.push(
+      `  ${s.yellow(`${sanitizeTerminalText(r.from)} => ${sanitizeTerminalText(r.to)}`)} ${s.dim(`(rename ${r.kind})`)}`,
+    );
+  }
+  const summaryParts = [
+    `${diff.stats.filesChanged} file${diff.stats.filesChanged === 1 ? "" : "s"} changed`,
+    s.green(`${diff.stats.insertions} insertion${diff.stats.insertions === 1 ? "" : "s"}(+)`),
+    s.red(`${diff.stats.deletions} deletion${diff.stats.deletions === 1 ? "" : "s"}(-)`),
+  ];
+  if (diff.stats.renames > 0) {
+    summaryParts.push(
+      s.yellow(`${diff.stats.renames} rename${diff.stats.renames === 1 ? "" : "s"}`),
+    );
+  }
+  if (diff.stats.driftedFiles > 0) {
+    summaryParts.push(s.red(`${diff.stats.driftedFiles} drifted`));
+  }
+  lines.push(`  ${summaryParts.join(", ")}`);
+  return `${lines.join("\n")}\n`;
+}
+
 export function formatErrorText(err: RebadgeError, s: Styler): string {
   const lines = [
     `${s.red(`Error [${err.code}]:`)} ${err.message}`,
@@ -418,9 +497,10 @@ Commands:
   override <add|list> Manage custom exact match overrides in rebadge.jsonc (preserves comments)
   doctor [ack <id>]   Report advisories (exit 6 if action advisories open) or acknowledge one
   plan                Build canonical plan (--format summary|diff|json|md, --check, --out)
+  diff                Preview git-compatible unified diff before applying (--plan, --stat, --path, --limit)
   review [list|show]  Inspect open review clusters (--limit, --cursor)
   decide <clusterId>  Record a durable decision (--as protect|rewrite --reason <text>)
-  apply               Apply plan transactionally (--allow-open, --allow-dirty, --regenerate, --commit)
+  apply               Apply plan transactionally (--plan, --diff, --dry-run, --yes, --allow-open, --allow-dirty, --regenerate, --commit)
   verify              Verify zero leftovers, idempotence, adapter checks (--oracle, --strict)
   undo                Restore working tree byte-for-byte from .rebadge/ledger/
   explain <target>    Show policy trace & provenance for a cluster, occurrence, or file[:line]
@@ -449,12 +529,13 @@ Use \`rebadge\` in JSON mode (or via the MCP server) for safe, deterministic reb
 
 1. \`rebadge scan --json\` — inspect brand surfaces, detected adapters, and possible matches (read-only).
 2. \`rebadge discover --json\` — inspect non-canonical/near-miss variants; add desired ones via \`rebadge override add "<from>" "<to>"\` or \`rebadge discover --accept\`.
-3. \`rebadge plan --json\` — build canonical plan and get \`planHash\` + open review clusters.
+3. \`rebadge plan --json\` — build canonical plan and get \`planHash\` + open review clusters (use \`--out rebadge.plan.json\` to save a hash-anchored artifact).
 4. \`rebadge review list --json\` / \`rebadge review show <clusterId> --json\` — inspect clusters.
 5. \`rebadge decide <clusterId> --as protect|rewrite --reason "<why>" --by agent --json\` — persist decisions.
 6. \`rebadge doctor --json\` — review advisories; stop and ask a human for any \`needsHuman: true\` item.
-7. \`rebadge apply --plan-hash <planHash> --json\` — apply transactionally (lockfiles untouched unless \`--regenerate\`).
-8. \`rebadge verify --json\` — verify 0 leftovers and idempotence (use \`rebadge undo\` to revert byte-for-byte).
+7. \`rebadge diff --json\` (or \`rebadge diff --stat\`) — preview exact unified diff before mutating disk.
+8. \`rebadge apply --plan-hash <planHash> --yes --json\` — apply transactionally (lockfiles untouched unless \`--regenerate\`).
+9. \`rebadge verify --json\` — verify 0 leftovers and idempotence (use \`rebadge undo\` to revert byte-for-byte).
 
 ## MCP Server Config
 

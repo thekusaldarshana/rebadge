@@ -8,18 +8,23 @@ import {
   BufferReporter,
   buildInventory,
   buildPlan,
+  computePlanDiff,
+  computePlanDiffFromArtifact,
   decodeBytes,
   encodeWithOriginalFormat,
   evaluateRepo,
   explainTarget,
   FakeVcs,
   FixedClock,
+  loadPlanArtifact,
   MemoryFileSystem,
   NodeFileSystem,
   normalizeSafeRelPath,
   rebrand,
   renderPlanDiff,
+  serializePlanArtifact,
   undoPlan,
+  verifyPlanIntegrity,
   verifyRepo,
   type ProcessPort,
   type ProcessResult,
@@ -382,5 +387,73 @@ describe("@rebadge/engine", () => {
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("enforces ADR-0004 planHash integrity, canonical serialization, and standalone PlanArtifact diffing with drift detection", async () => {
+    const vfs = new MemoryFileSystem("/adr0004");
+    const enc = new TextEncoder();
+    await vfs.writeBytesAtomic(
+      "src/acme-cloud.ts",
+      enc.encode('export const title = "Acme Cloud";\nexport const slug = "acme-cloud";\n'),
+    );
+
+    const built = await buildPlan({
+      vfs,
+      cliOverrides: { from: "Acme Cloud", to: "North Star" },
+    });
+
+    // Canonical serialization round-trip via loadPlanArtifact
+    const serialized = serializePlanArtifact(built.plan);
+    await vfs.writeBytesAtomic("rebadge.plan.json", enc.encode(serialized));
+    const loaded = await loadPlanArtifact(vfs, "rebadge.plan.json");
+    expect(loaded.planHash).toBe(built.plan.planHash);
+    expect(() => verifyPlanIntegrity(loaded)).not.toThrow();
+
+    // Tampered plan artifact is rejected by both loadPlanArtifact and applyPlan
+    const tampered = {
+      ...built.plan,
+      files: built.plan.files.map((f) => ({
+        ...f,
+        edits: f.edits.map((e, i) => (i === 0 ? { ...e, replacement: "Evil Corp" } : e)),
+      })),
+    };
+    await vfs.writeBytesAtomic("tampered.plan.json", enc.encode(JSON.stringify(tampered)));
+    await expect(loadPlanArtifact(vfs, "tampered.plan.json")).rejects.toThrow(
+      /integrity check failed/i,
+    );
+    await expect(applyPlan(tampered, { vfs, allowOpenReview: true })).rejects.toThrow(
+      /integrity check failed/i,
+    );
+
+    // Rich unified diff + stat + rename headers + maxLines truncation
+    const memDiff = computePlanDiff(built);
+    expect(memDiff.stats.filesChanged).toBe(1);
+    expect(memDiff.stats.insertions).toBe(2);
+    expect(memDiff.stats.deletions).toBe(2);
+    expect(memDiff.stats.renames).toBe(1);
+    expect(memDiff.unifiedDiff).toContain("diff --git a/src/acme-cloud.ts b/src/acme-cloud.ts");
+    expect(memDiff.unifiedDiff).toContain("rename from src/acme-cloud.ts");
+    expect(memDiff.unifiedDiff).toContain("rename to src/north-star.ts");
+    expect(memDiff.statSummary).toContain(
+      "1 file changed, 2 insertions(+), 2 deletions(-), 1 rename",
+    );
+
+    const truncatedDiff = computePlanDiff(built, { maxLines: 3 });
+    expect(truncatedDiff.truncated).toBe(true);
+    expect(truncatedDiff.omittedLines).toBeGreaterThan(0);
+
+    // Standalone PlanArtifact diff matches in-memory diff, then flags drift if file changes
+    const artifactDiff = await computePlanDiffFromArtifact(loaded, vfs);
+    expect(artifactDiff.unifiedDiff).toBe(memDiff.unifiedDiff);
+    expect(artifactDiff.stats.driftedFiles).toBe(0);
+
+    await vfs.writeBytesAtomic(
+      "src/acme-cloud.ts",
+      enc.encode('export const title = "Acme Cloud edited";\n'),
+    );
+    const driftedDiff = await computePlanDiffFromArtifact(loaded, vfs);
+    expect(driftedDiff.stats.driftedFiles).toBe(1);
+    expect(driftedDiff.files[0]?.drifted).toBe(true);
+    expect(driftedDiff.statSummary).toContain("DRIFT");
   });
 });

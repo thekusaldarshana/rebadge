@@ -338,4 +338,103 @@ describe("@rebadge/cli", () => {
     expect(codeAfter).toContain('"mynorthstarapp"');
     expect(codeAfter).toContain('"LegacyNorthToken"');
   });
+
+  it("previews diffs with rebadge diff, supports apply --dry-run/--diff, rejects tampered plans, and confirms interactively on TTY (ADR-0004)", async () => {
+    const vfs = new MemoryFileSystem(
+      {
+        "rebadge.jsonc": JSON.stringify({
+          version: 1,
+          from: { name: "Acme Cloud" },
+          to: { name: "North Star" },
+          presets: ["oss-attribution"],
+        }),
+        "src/acme-cloud.ts":
+          'export const appName = "Acme Cloud";\nexport const slug = "acme-cloud";\n',
+      },
+      { root: "/diff-repo" },
+    );
+    const vcs = new FakeVcs({ isRepo: false });
+    const io = { vfs, vcs, isTty: false };
+
+    // 1. Save canonical ADR-0004 plan artifact
+    const planOut = await execCli(["plan", "--out", "rebadge.plan.json"], io);
+    expect(planOut.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(planOut.stdout).toContain("rebadge diff");
+
+    // 2. rebadge diff against saved plan artifact (human + --stat + --json)
+    const diffHuman = await execCli(["diff", "--plan", "rebadge.plan.json"], io);
+    expect(diffHuman.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(diffHuman.stdout).toContain("diff --git a/src/acme-cloud.ts b/src/acme-cloud.ts");
+    expect(diffHuman.stdout).toContain("rename from src/acme-cloud.ts");
+    expect(diffHuman.stdout).toContain("rename to src/north-star.ts");
+
+    const diffStat = await execCli(["diff", "--plan", "rebadge.plan.json", "--stat", "--json"], io);
+    expect(diffStat.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const diffEnv = JsonEnvelopeSchema.parse(JSON.parse(diffStat.stdout));
+    expect(diffEnv.kind).toBe("diff");
+    const diffData = diffEnv.data as {
+      stats: { filesChanged: number; renames: number };
+      unifiedDiff: string;
+    };
+    expect(diffData.stats.filesChanged).toBe(1);
+    expect(diffData.stats.renames).toBe(1);
+    expect(diffData.unifiedDiff).toBe("");
+
+    // 3. Reject tampered plan artifact with E_PLAN_INVALID (exit code 2)
+    const rawPlan = JSON.parse(
+      new TextDecoder().decode(await vfs.readBytes("rebadge.plan.json")),
+    ) as { files: { edits: { replacement: string }[] }[] };
+    const firstEdit = rawPlan.files[0]?.edits[0];
+    expect(firstEdit).toBeDefined();
+    if (firstEdit) {
+      firstEdit.replacement = "Tampered Name";
+    }
+    await vfs.writeBytesAtomic(
+      "tampered.plan.json",
+      new TextEncoder().encode(JSON.stringify(rawPlan)),
+    );
+    const tamperedApply = await execCli(["apply", "--plan", "tampered.plan.json", "--json"], io);
+    expect(tamperedApply.exitCode).toBe(EXIT_CODES.USAGE_OR_CONFIG);
+    const tamperedEnv = JsonEnvelopeSchema.parse(JSON.parse(tamperedApply.stdout));
+    expect(tamperedEnv.error?.code).toBe("E_PLAN_INVALID");
+
+    // 4. apply --dry-run previews diff without modifying disk
+    const dryApply = await execCli(["apply", "--plan", "rebadge.plan.json", "--dry-run"], io);
+    expect(dryApply.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(dryApply.stdout).toContain("rebadge apply --dry-run");
+    expect(dryApply.stdout).toContain('+export const appName = "North Star";');
+    expect(await vfs.exists("src/acme-cloud.ts")).toBe(true);
+    expect(await vfs.exists("src/north-star.ts")).toBe(false);
+
+    // 5. Interactive TTY apply shows diff preview and cancels cleanly on "n"
+    const prompts: string[] = [];
+    const cancelled = await execCli(["apply", "--plan", "rebadge.plan.json"], {
+      vfs,
+      vcs,
+      isTty: true,
+      env: { NO_COLOR: "1" },
+      promptLine: async (q) => {
+        prompts.push(q);
+        return "n";
+      },
+    });
+    expect(cancelled.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(prompts.length).toBe(1);
+    expect(cancelled.stdout).toContain("Pending changes");
+    expect(cancelled.stdout).toContain("Apply cancelled");
+    expect(await vfs.exists("src/acme-cloud.ts")).toBe(true);
+
+    // 6. Interactive TTY apply proceeds when confirmed with "y"
+    const confirmed = await execCli(["apply", "--plan", "rebadge.plan.json"], {
+      vfs,
+      vcs,
+      isTty: true,
+      env: { NO_COLOR: "1" },
+      promptLine: async () => "y",
+    });
+    expect(confirmed.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(confirmed.stdout).toContain("Applied plan");
+    expect(await vfs.exists("src/north-star.ts")).toBe(true);
+    expect(await vfs.exists("src/acme-cloud.ts")).toBe(false);
+  });
 });

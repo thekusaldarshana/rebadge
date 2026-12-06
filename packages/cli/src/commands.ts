@@ -3,15 +3,9 @@
  */
 import path from "node:path";
 import { EXIT_CODES, RebadgeError, type ExitCode } from "@rebadge/core";
-import {
-  getJsonSchema,
-  PlanArtifactSchema,
-  type JsonEnvelope,
-  type NamedSchemaKey,
-} from "@rebadge/presets";
+import { getJsonSchema, type JsonEnvelope, type NamedSchemaKey } from "@rebadge/presets";
 import {
   appendAdvisoryAcknowledgement,
-  applyPlan,
   buildPlan,
   DEFAULT_CONFIG_PATH,
   detectOldBrand,
@@ -21,6 +15,7 @@ import {
   renderInitialConfigJsonc,
   renderPlanDiff,
   renderPlanMarkdown,
+  serializePlanArtifact,
   TOOL_VERSION,
   undoPlan,
   verifyRepo,
@@ -40,11 +35,13 @@ import {
   formatEvaluate,
   formatExplain,
   formatPlanSummary,
+  formatUnifiedDiff,
   formatVerify,
   HELP_TEXT,
   type NextAction,
   type Styler,
 } from "./output.js";
+import { handleApplyCommand, handleDiffCommand } from "./diff-apply-commands.js";
 import { handleDiscoverCommand, handleOverrideCommand } from "./discover-command.js";
 import { handleDecideCommand, handleReviewCommand } from "./review-commands.js";
 import { handleSyncCommand } from "./sync-command.js";
@@ -58,6 +55,9 @@ export interface CommandContext {
   readonly adapters: readonly AdapterHook[];
   readonly reporter: Reporter;
   readonly styler: Styler;
+  readonly isInteractiveTty: boolean;
+  readonly writeStdout?: (chunk: string) => void;
+  readonly promptLine?: (question: string) => Promise<string>;
   readonly startMcpServer?: (cwd: string) => Promise<void>;
 }
 
@@ -102,6 +102,10 @@ export function planNextActions(res: PlanBuildResult): readonly NextAction[] {
       why: `resolve ${res.plan.summary.reviewClusters} open review cluster(s)`,
     });
   } else if (res.plan.summary.filesChanged > 0 || res.plan.summary.renames > 0) {
+    actions.push({
+      command: "rebadge diff",
+      why: "preview exact unified diff before applying",
+    });
     actions.push({
       command: `rebadge apply --plan-hash ${res.plan.planHash}`,
       why: "apply the planned edits transactionally",
@@ -278,7 +282,7 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
           ? renderPlanDiff(planRes)
           : flags.format === "md"
             ? renderPlanMarkdown(planRes)
-            : `${JSON.stringify(planRes.plan, null, 2)}\n`;
+            : serializePlanArtifact(planRes.plan);
       await ctx.vfs.writeBytesAtomic(flags.out, new TextEncoder().encode(serialized));
     }
 
@@ -293,11 +297,11 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
 
     let humanText: string;
     if (flags.format === "diff") {
-      humanText = renderPlanDiff(planRes);
+      humanText = formatUnifiedDiff(renderPlanDiff(planRes), s);
     } else if (flags.format === "md") {
       humanText = renderPlanMarkdown(planRes);
     } else if (flags.format === "json") {
-      humanText = `${JSON.stringify(planRes.plan, null, 2)}\n`;
+      humanText = serializePlanArtifact(planRes.plan);
     } else {
       humanText = formatPlanSummary(planRes, next, s);
     }
@@ -420,48 +424,12 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
     return handleDecideCommand(ctx);
   }
 
+  if (command === "diff") {
+    return handleDiffCommand(ctx);
+  }
+
   if (command === "apply") {
-    let planToApply;
-    if (flags.plan) {
-      if (!(await ctx.vfs.exists(flags.plan))) {
-        throw new RebadgeError({
-          code: "E_PLAN_NOT_FOUND",
-          message: `Plan file "${flags.plan}" does not exist.`,
-          remediation: "Run `rebadge plan --out rebadge.plan.json` first.",
-        });
-      }
-      const text = new TextDecoder().decode(await ctx.vfs.readBytes(flags.plan));
-      planToApply = PlanArtifactSchema.parse(JSON.parse(text));
-    } else {
-      const built = await buildPlan(buildPlanInput(ctx));
-      planToApply = built.plan;
-    }
-
-    const result = await applyPlan(planToApply, {
-      vfs: ctx.vfs,
-      vcs: ctx.vcs,
-      proc: ctx.proc,
-      reporter: ctx.reporter,
-      allowOpenReview: flags.allowOpen,
-      allowDirty: flags.allowDirty,
-      ...(flags.planHash ? { expectedPlanHash: flags.planHash } : {}),
-      regenerate: flags.regenerate,
-      commit: flags.commit,
-      ...(flags.message ? { commitMessage: flags.message } : {}),
-      cwdForProcess: ctx.cwd,
-    });
-
-    const next: NextAction[] = [
-      { command: "rebadge verify", why: "confirm zero leftovers and idempotence" },
-      { command: "rebadge undo", why: "restore working tree byte-for-byte if needed" },
-    ];
-    const humanText = `Applied plan ${result.planHash}: ${result.filesModified} file(s) modified, ${result.renamesApplied} rename(s).\nLedger: ${result.ledgerPath}\n`;
-
-    return {
-      exitCode: EXIT_CODES.SUCCESS,
-      envelope: buildSuccessEnvelope("apply", result, next),
-      humanText,
-    };
+    return handleApplyCommand(ctx);
   }
 
   if (command === "verify") {

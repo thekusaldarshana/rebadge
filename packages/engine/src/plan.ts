@@ -8,7 +8,6 @@ import {
   applyTextEdits,
   assignSurface,
   buildClusters,
-  canonicalJson,
   classifyContext,
   compileMatcher,
   compilePolicy,
@@ -20,7 +19,6 @@ import {
   evaluatePolicy,
   matchText,
   RebadgeError,
-  sha256Hex,
   type Cluster,
   type CollisionReport,
   type Occurrence,
@@ -42,6 +40,7 @@ import {
 import { evaluateAdvisories, type AdapterAdvisorySignal } from "./advisory-engine.js";
 import { loadResolvedConfig, type LoadConfigOptions, type ResolvedConfig } from "./config.js";
 import { buildInventory, type InventoryEntry, type InventoryResult } from "./inventory.js";
+import { computePlanHash } from "./plan-artifact.js";
 import type {
   AdapterDetection,
   AdapterFileRole,
@@ -663,16 +662,7 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
     },
   };
 
-  const hashablePayload = {
-    ...planBody,
-    inputs: {
-      configHash: planBody.inputs.configHash,
-      decisionsHash: planBody.inputs.decisionsHash,
-      presetHashes: planBody.inputs.presetHashes,
-      treeHash: planBody.inputs.treeHash,
-    },
-  };
-  const planHash = sha256Hex(canonicalJson(hashablePayload)).slice(0, 16);
+  const planHash = computePlanHash(planBody);
 
   const plan: PlanArtifact = PlanArtifactSchema.parse({
     ...planBody,

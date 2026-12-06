@@ -13,6 +13,7 @@
 import { applyTextEdits, RebadgeError, sha256Hex } from "@rebadge/core";
 import type { PlanArtifact } from "@rebadge/presets";
 import { decodeBytes, encodeWithOriginalFormat } from "./inventory.js";
+import { verifyPlanIntegrity } from "./plan-artifact.js";
 import type {
   Clock,
   FileSystem,
@@ -138,7 +139,9 @@ export async function applyPlan(
 
   reporter.emit({ type: "stage:start", stage: "apply", detail: `plan ${plan.planHash}` });
 
-  // 1. Preconditions
+  // 1. Preconditions & ADR-0004 plan integrity verification
+  verifyPlanIntegrity(plan);
+
   if (options.expectedPlanHash && options.expectedPlanHash !== plan.planHash) {
     throw new RebadgeError({
       code: "E_PLAN_DRIFT",

@@ -1,5 +1,5 @@
 /**
- * @rebadge/mcp — MCP Server exposing 15 rebadge tools, 5 resources, and 3 prompts over stdio (P7.04, P7.05).
+ * @rebadge/mcp — MCP Server exposing 16 rebadge tools, 5 resources, and 3 prompts over stdio (P7.04, P7.05).
  */
 import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -16,9 +16,11 @@ import {
   evaluateRepo,
   explainTarget,
   GitVcs,
+  loadPlanArtifact,
   NodeFileSystem,
   NodeProcessPort,
   NullReporter,
+  serializePlanArtifact,
   syncRadar,
   syncRun,
   syncStatus,
@@ -181,7 +183,7 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
           const planPath = safeRelPath(root, ".rebadge/plan.json", ".rebadge/plan.json");
           await vfs.writeBytesAtomic(
             planPath,
-            new TextEncoder().encode(`${JSON.stringify(planRes.plan, null, 2)}\n`),
+            new TextEncoder().encode(serializePlanArtifact(planRes.plan)),
           );
         }
         const needsHumanAdvisories = planRes.plan.advisories
@@ -209,6 +211,10 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
             planRes.openReviewClusters.length > 0
               ? [{ tool: "rebadge_review_list", why: "Review open clusters before applying" }]
               : [
+                  {
+                    tool: "rebadge_diff",
+                    why: "Preview unified diff before mutating files",
+                  },
                   {
                     tool: "rebadge_apply",
                     why: `Apply plan with planHash ${planRes.plan.planHash}`,
@@ -445,9 +451,10 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
     {
       title: "Apply a planned rebrand transactionally",
       description:
-        "Destructive write operation requiring `planHash` from `rebadge_plan`. Refuses if open review items remain unless `allowOpen: true`.",
+        "Destructive write operation requiring `planHash` from `rebadge_plan` (optionally loading a saved ADR-0004 `planPath`). Refuses if open review items remain unless `allowOpen: true`.",
       inputSchema: {
         planHash: z.string().min(1),
+        planPath: z.string().optional(),
         allowOpen: z.boolean().optional(),
         allowDirty: z.boolean().optional(),
         regenerate: z.boolean().optional(),
@@ -462,8 +469,10 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
     },
     async (args) => {
       try {
-        const planRes = await buildPlan(makePlanInput(args));
-        const applied = await applyPlan(planRes.plan, {
+        const plan = args.planPath
+          ? await loadPlanArtifact(vfs, safeRelPath(root, args.planPath, ".rebadge/plan.json"))
+          : (await buildPlan(makePlanInput(args))).plan;
+        const applied = await applyPlan(plan, {
           vfs,
           vcs,
           proc,
@@ -479,13 +488,13 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
         return okTool({
           ok: true,
           kind: "apply",
-          appliedWithAllowOpen: Boolean(args.allowOpen && planRes.openReviewClusters.length > 0),
+          appliedWithAllowOpen: Boolean(args.allowOpen && plan.review.length > 0),
           planHash: applied.planHash,
           filesModified: applied.filesModified,
           renamesApplied: applied.renamesApplied,
           ledgerPath: applied.ledgerPath,
           commitSha: applied.commitSha ?? null,
-          needsHumanAdvisories: planRes.plan.advisories
+          needsHumanAdvisories: plan.advisories
             .filter((a) => a.needsHuman)
             .map((a) => ({ id: a.id, severity: a.severity, title: a.title, why: a.why })),
           next: [{ tool: "rebadge_verify", why: "Verify zero leftovers and idempotence" }],

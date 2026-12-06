@@ -26,6 +26,7 @@ export * from "./vcs.js";
 export * from "./inventory.js";
 export * from "./config.js";
 export * from "./advisory-engine.js";
+export * from "./plan-artifact.js";
 export * from "./plan.js";
 export * from "./render.js";
 export * from "./apply.js";

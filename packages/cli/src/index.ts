@@ -37,6 +37,7 @@ export interface CliRuntimeIo {
   readonly isTty?: boolean;
   readonly stdout?: (chunk: string) => void;
   readonly stderr?: (chunk: string) => void;
+  readonly promptLine?: (question: string) => Promise<string>;
   readonly vfs?: FileSystem;
   readonly vcs?: Vcs;
   readonly proc?: ProcessPort;
@@ -53,6 +54,10 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
   const stderr = io.stderr ?? ((chunk: string) => process.stderr.write(chunk));
   const env = io.env ?? process.env;
   const isTty = io.isTty ?? Boolean(process.stdout.isTTY);
+  const isInteractiveTty =
+    io.isTty !== undefined
+      ? io.isTty && Boolean(io.promptLine || process.stdin.isTTY)
+      : Boolean(process.stdin.isTTY && process.stdout.isTTY);
   const envNoColor = Boolean(env.NO_COLOR && env.NO_COLOR !== "0");
 
   let jsonMode = argv.includes("--json");
@@ -96,6 +101,9 @@ export async function runCli(argv: readonly string[], io: CliRuntimeIo = {}): Pr
       adapters: io.adapters ?? ALL_ADAPTERS,
       reporter,
       styler,
+      isInteractiveTty,
+      writeStdout: stdout,
+      ...(io.promptLine ? { promptLine: io.promptLine } : {}),
       startMcpServer: io.startMcpServer ?? defaultStartMcpServer,
     });
 
