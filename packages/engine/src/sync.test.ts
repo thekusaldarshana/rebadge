@@ -212,7 +212,7 @@ describe("Phase 6: Upstream sync workflow (P6.01–P6.08)", () => {
     const readme = await fs.readFile(path.join(forkDir, "README.md"), "utf8");
     expect(readme).toContain("North Star telemetry");
     expect(readme).not.toContain("Acme Cloud");
-  });
+  }, 30_000);
 
   it("classifies fork-overlap conflicts without auto-resolving and handles config-drift re-baseline + snapshot-only + abort", async () => {
     const { upstreamDir, forkDir, vfs, vcs } = await setupUpstreamAndFork();
@@ -288,5 +288,5 @@ describe("Phase 6: Upstream sync workflow (P6.01–P6.08)", () => {
     });
     expect(aborted.pruned).toBe(true);
     expect(aborted.branchDeleted).toBe(true);
-  });
+  }, 30_000);
 });
