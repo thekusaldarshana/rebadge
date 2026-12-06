@@ -117,10 +117,18 @@ describe("Phase 8: Security, Cross-Platform & Documentation Hardening (P8.01–P
 
     try {
       fs.writeFileSync(outsideFile, "Acme Cloud external secret must never be touched\n");
-      // Symlink pointing outside repo root
-      fs.symlinkSync(outsideFile, path.join(repoDir, "escape-link.txt"));
-      // Symlink cycle inside repo root
-      fs.symlinkSync(repoDir, path.join(repoDir, "loop-dir"));
+      // Symlink pointing outside repo root (file symlinks may require SeCreateSymbolicLinkPrivilege on Windows)
+      try {
+        fs.symlinkSync(outsideFile, path.join(repoDir, "escape-link.txt"), "file");
+      } catch {
+        // Non-privileged Windows environments without Developer Mode
+      }
+      // Symlink cycle inside repo root (junction works without elevation on Windows)
+      fs.symlinkSync(
+        repoDir,
+        path.join(repoDir, "loop-dir"),
+        process.platform === "win32" ? "junction" : "dir",
+      );
 
       // UTF-8 BOM + CRLF + executable script
       const scriptPath = path.join(repoDir, "scripts", "acme-cloud-run.sh");
