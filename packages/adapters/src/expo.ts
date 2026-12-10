@@ -22,6 +22,16 @@ function isExpoAppJson(p: string): boolean {
   return p === "app.json" || p.endsWith("/app.json");
 }
 
+function isExpoDynamicConfig(p: string): boolean {
+  const base = p.slice(p.lastIndexOf("/") + 1).toLowerCase();
+  return (
+    base === "app.config.ts" ||
+    base === "app.config.js" ||
+    base === "app.config.cjs" ||
+    base === "app.config.mjs"
+  );
+}
+
 function isEasJson(p: string): boolean {
   return p === "eas.json" || p.endsWith("/eas.json");
 }
@@ -44,6 +54,18 @@ export const expoAdapter: AdapterHook = {
       if (!(await vfs.exists(f))) continue;
       const decoded = decodeBytes(await vfs.readBytes(f));
       if (decoded.text?.includes('"expo"')) {
+        evidence.push(f);
+      }
+    }
+    for (const f of files.filter(isExpoDynamicConfig)) {
+      if (!(await vfs.exists(f))) continue;
+      const decoded = decodeBytes(await vfs.readBytes(f));
+      if (
+        decoded.text &&
+        (decoded.text.includes("expo") ||
+          decoded.text.includes("bundleIdentifier") ||
+          decoded.text.includes("ExpoConfig"))
+      ) {
         evidence.push(f);
       }
     }
@@ -143,19 +165,28 @@ export const expoAdapter: AdapterHook = {
 
   async advisorySignals(vfs: FileSystem, files: readonly string[]) {
     const signals: { advisoryId: string; file: string; line: number; snippet: string }[] = [];
-    for (const f of files.filter(isExpoAppJson)) {
+    for (const f of files.filter((p) => isExpoAppJson(p) || isExpoDynamicConfig(p))) {
       if (!(await vfs.exists(f))) continue;
       const decoded = decodeBytes(await vfs.readBytes(f));
       if (!decoded.text) continue;
       const text = decoded.text;
 
-      for (const [needle, advId] of [
-        ["bundleIdentifier", "bundle-identity"],
-        ['"package"', "bundle-identity"],
-        ['"scheme"', "url-scheme"],
-        ['"projectId"', "update-feed-and-signing"],
-      ] as const) {
-        const idx = text.indexOf(needle);
+      const checks: readonly [RegExp, string][] = isExpoDynamicConfig(f)
+        ? [
+            [/\bbundleIdentifier\b/, "bundle-identity"],
+            [/\bpackage\s*:/, "bundle-identity"],
+            [/\bscheme\s*:/, "url-scheme"],
+            [/\bprojectId\s*:/, "update-feed-and-signing"],
+          ]
+        : [
+            [/bundleIdentifier/, "bundle-identity"],
+            [/"package"/, "bundle-identity"],
+            [/"scheme"/, "url-scheme"],
+            [/"projectId"/, "update-feed-and-signing"],
+          ];
+
+      for (const [re, advId] of checks) {
+        const idx = text.search(re);
         if (idx >= 0) {
           signals.push({
             advisoryId: advId,

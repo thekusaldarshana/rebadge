@@ -196,6 +196,12 @@ export async function loadResolvedConfig(options: LoadConfigOptions): Promise<Re
   }
 
   let config = parsedConfig.data;
+  if (options.cliOverrides?.from !== undefined) {
+    config = { ...config, from: { name: options.cliOverrides.from } };
+  }
+  if (options.cliOverrides?.to !== undefined) {
+    config = { ...config, to: { name: options.cliOverrides.to } };
+  }
   if (options.cliOverrides?.presets && options.cliOverrides.presets.length > 0) {
     config = { ...config, presets: [...options.cliOverrides.presets] };
   }

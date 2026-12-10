@@ -456,4 +456,119 @@ describe("@rebadge/engine", () => {
     expect(driftedDiff.files[0]?.drifted).toBe(true);
     expect(driftedDiff.statSummary).toContain("DRIFT");
   });
+
+  it("honors CLI --from/--to overrides over rebadge.jsonc, skips nested .git repos, scopes lockfiles, ranks advisories, and emits grouped diff hunks", async () => {
+    const vfs = new MemoryFileSystem("/universal-fixes");
+    const enc = new TextEncoder();
+
+    await vfs.writeBytesAtomic(
+      "rebadge.jsonc",
+      enc.encode(
+        JSON.stringify({
+          version: 1,
+          from: { name: "Wrong Old" },
+          to: { name: "Wrong New" },
+          presets: ["node-monorepo"],
+        }),
+      ),
+    );
+    await vfs.writeBytesAtomic(
+      "src/app.ts",
+      enc.encode(
+        [
+          'import { parseScope } from "@acmecloud/shared/oauthScope";',
+          'export const tempPrefix = "acme-cloud-oauth-";',
+          'export const oauthClientId = "acme-cloud-web";',
+          'export const bundleId = "dev.owner.acme-cloud";',
+          "export const team = process.env.ACME_CLOUD_APPLE_TEAM_ID;",
+          'export const a = "Acme Cloud";',
+          'export const b = "acme-cloud";',
+          'export const c = "AcmeCloud";',
+          "",
+        ].join("\n"),
+      ),
+    );
+    // Untouched sub-project lockfile vs touched root lockfile
+    await vfs.writeBytesAtomic("pnpm-lock.yaml", enc.encode("lockfileVersion: '9.0'\n"));
+    await vfs.writeBytesAtomic(
+      "examples/unrelated/pnpm-lock.yaml",
+      enc.encode("lockfileVersion: '9.0'\n"),
+    );
+    await vfs.writeBytesAtomic(
+      "examples/unrelated/README.md",
+      enc.encode("# Completely Unrelated Demo\n"),
+    );
+    // Nested git repo must be skipped by walkFileSystem
+    await vfs.writeBytesAtomic(".repos/vendored/.git/HEAD", enc.encode("ref: refs/heads/main\n"));
+    await vfs.writeBytesAtomic(
+      ".repos/vendored/src/index.ts",
+      enc.encode('export const leaked = "AcmeCloud";\n'),
+    );
+    // Generic assets vs brand-matched SVG/binary for advisory evidence ranking
+    for (let i = 0; i < 14; i++) {
+      const idx = String(i).padStart(2, "0");
+      await vfs.writeBytesAtomic(
+        `assets/00-generic-${idx}.png`,
+        new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00]),
+      );
+    }
+    await vfs.writeBytesAtomic(
+      "z-brand/acme-cloud-wordmark.svg",
+      enc.encode("<svg>Acme Cloud</svg>"),
+    );
+
+    const res = await buildPlan({
+      vfs,
+      cliOverrides: { from: "AcmeCloud", to: "NorthStar" },
+    });
+
+    // 1. CLI --from/--to overrode rebadge.jsonc while keeping node-monorepo preset
+    expect(res.resolvedConfig.from.name.display).toBe("AcmeCloud");
+    expect(res.resolvedConfig.to.name.display).toBe("NorthStar");
+
+    // 2. Nested git repo was skipped with a warning and zero occurrences
+    expect(res.inventory.allPaths.some((p) => p.startsWith(".repos/vendored/"))).toBe(false);
+    expect(res.warnings.some((w) => w.includes(".repos/vendored"))).toBe(true);
+
+    // 3. Only touched root lockfile is queued for regenerate; untouched examples/unrelated lockfile is excluded
+    expect(res.plan.regenerate.map((r) => r.path)).toEqual(["pnpm-lock.yaml"]);
+
+    // 4. Workspace oauth import & temp prefix are NOT oauth-client; real oauthClientId IS oauth-client
+    const appOccs = res.occurrences.filter((o) => o.where.file === "src/app.ts");
+    expect(appOccs.find((o) => o.matched.text === "@acmecloud")?.surface).toBe("package-scope");
+    expect(appOccs.find((o) => o.context.lineText.includes("tempPrefix"))?.surface).not.toBe(
+      "oauth-client",
+    );
+    expect(appOccs.find((o) => o.context.lineText.includes("oauthClientId"))?.surface).toBe(
+      "oauth-client",
+    );
+
+    // 5. Reverse-DNS bundle ID and Apple team signing env var trigger needsHuman advisories
+    expect(appOccs.find((o) => o.context.lineText.includes("dev.owner.acme-cloud"))?.surface).toBe(
+      "bundle-id",
+    );
+    expect(
+      appOccs.find((o) => o.context.lineText.includes("ACME_CLOUD_APPLE_TEAM_ID"))?.surface,
+    ).toBe("update-feed");
+    const advMap = new Map(res.plan.advisories.map((a) => [a.id, a]));
+    expect(advMap.get("bundle-identity")?.needsHuman).toBe(true);
+    expect(advMap.get("update-feed-and-signing")?.needsHuman).toBe(true);
+
+    // 6. binary-brand-assets advisory ranks the direct brand SVG ahead of 14 generic PNGs
+    const binaryAdv = advMap.get("binary-brand-assets");
+    expect(binaryAdv?.evidence[0]?.file).toBe("z-brand/acme-cloud-wordmark.svg");
+
+    // 7. Consecutive changed lines render as standard grouped `-` then `+` diff blocks (never interleaved)
+    const diff = computePlanDiff(res);
+    expect(diff.unifiedDiff).toContain(
+      [
+        '-export const a = "Acme Cloud";',
+        '-export const b = "acme-cloud";',
+        '-export const c = "AcmeCloud";',
+        '+export const a = "North Star";',
+        '+export const b = "north-star";',
+        '+export const c = "NorthStar";',
+      ].join("\n"),
+    );
+  });
 });

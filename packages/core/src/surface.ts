@@ -19,6 +19,7 @@ export interface SurfaceRule {
   readonly pathGlobs?: readonly string[];
   readonly fileKinds?: readonly FileKind[];
   readonly roles?: readonly ContextRole[];
+  readonly patternPrefixes?: readonly string[];
   readonly linePatterns?: readonly string[];
   readonly matchedPatterns?: readonly string[];
   readonly referenceLike?: boolean;
@@ -98,6 +99,13 @@ export function assignSurface(
     if (rule.locationKinds && !rule.locationKinds.includes(input.locationKind)) continue;
     if (rule.fileKinds && !rule.fileKinds.includes(input.context.fileKind)) continue;
     if (rule.roles && !rule.roles.includes(input.context.role)) continue;
+    if (
+      rule.patternPrefixes &&
+      rule.patternPrefixes.length > 0 &&
+      !rule.patternPrefixes.some((prefix) => input.context.normalizedPattern.startsWith(prefix))
+    ) {
+      continue;
+    }
     if (rule.referenceLike !== undefined && rule.referenceLike !== input.context.isReferenceLike) {
       continue;
     }

@@ -3,7 +3,12 @@
  */
 import path from "node:path";
 import { EXIT_CODES, RebadgeError, type ExitCode } from "@rebadge/core";
-import { getJsonSchema, type JsonEnvelope, type NamedSchemaKey } from "@rebadge/presets";
+import {
+  BASE_PRESET,
+  getJsonSchema,
+  type JsonEnvelope,
+  type NamedSchemaKey,
+} from "@rebadge/presets";
 import {
   appendAdvisoryAcknowledgement,
   buildPlan,
@@ -11,7 +16,9 @@ import {
   detectOldBrand,
   evaluateRepo,
   explainTarget,
+  listRepoPaths,
   loadResolvedConfig,
+  normalizeSafeRelPath,
   renderInitialConfigJsonc,
   renderPlanDiff,
   renderPlanMarkdown,
@@ -74,23 +81,23 @@ export function buildPlanInput(ctx: CommandContext) {
     flags.from ?? (ctx.args.command === "quick-plan" ? ctx.args.positionals[0] : undefined);
   const to = flags.to ?? (ctx.args.command === "quick-plan" ? ctx.args.positionals[1] : undefined);
 
+  const hasOverrides = from !== undefined || to !== undefined || flags.presets !== undefined;
+
   return {
     vfs: ctx.vfs,
     vcs: ctx.vcs,
     adapters: ctx.adapters,
     reporter: ctx.reporter,
     ...(flags.config ? { configPath: flags.config } : {}),
-    ...(from && to
+    ...(hasOverrides
       ? {
           cliOverrides: {
-            from,
-            to,
-            ...(flags.presets ? { presets: flags.presets } : {}),
+            ...(from !== undefined ? { from } : {}),
+            ...(to !== undefined ? { to } : {}),
+            ...(flags.presets !== undefined ? { presets: flags.presets } : {}),
           },
         }
-      : flags.presets
-        ? { cliOverrides: { presets: flags.presets } }
-        : {}),
+      : {}),
   };
 }
 
@@ -146,12 +153,17 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
   const s = ctx.styler;
 
   if (command === "help") {
+    const topic = positionals[0];
     const next: NextAction[] = [
       { command: 'rebadge "<Old Brand>" "<New Brand>"', why: "preview a zero-config rebrand plan" },
     ];
     return {
       exitCode: EXIT_CODES.SUCCESS,
-      envelope: buildSuccessEnvelope("help", { version: TOOL_VERSION, help: HELP_TEXT }, next),
+      envelope: buildSuccessEnvelope(
+        "help",
+        { version: TOOL_VERSION, help: HELP_TEXT, ...(topic ? { command: topic } : {}) },
+        next,
+      ),
       humanText: HELP_TEXT,
     };
   }
@@ -193,6 +205,17 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
     };
   }
 
+  // Fail fast on unsafe/escaping repo-relative path flags before running any expensive scan/plan.
+  if (flags.out !== undefined) {
+    normalizeSafeRelPath(flags.out);
+  }
+  if (flags.config !== undefined) {
+    normalizeSafeRelPath(flags.config);
+  }
+  if (flags.plan !== undefined) {
+    normalizeSafeRelPath(flags.plan);
+  }
+
   if (command === "init") {
     const detected = await detectOldBrand(ctx.vfs);
     const fromBrand = flags.from ?? detected[0]?.name;
@@ -213,10 +236,10 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
       });
     }
 
-    // Detect ecosystem presets via registered adapters
+    // Detect ecosystem presets across full repository paths (consistent with `scan`/`plan`)
     const presetSet = new Set<string>(flags.presets ?? ["oss-attribution"]);
     if (!flags.presets) {
-      const files = (await ctx.vfs.listDir("")).map((e) => e.name);
+      const files = await listRepoPaths(ctx.vfs, ctx.vcs, BASE_PRESET.ignoreGlobs ?? []);
       for (const adapter of ctx.adapters) {
         const det = await adapter.detect(ctx.vfs, files);
         if (det) {
@@ -307,15 +330,25 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
     }
 
     const kind = command === "scan" ? "scan" : "plan";
+    const scanLimit = flags.limit ?? 50;
+    const slicedClusters = planRes.clusters.slice(0, scanLimit);
+    const slicedPossible = planRes.possibleMatches.slice(0, scanLimit);
+    const clustersTruncated = planRes.clusters.length > slicedClusters.length;
+    const possibleMatchesTruncated = planRes.possibleMatches.length > slicedPossible.length;
     const data =
       command === "scan"
         ? {
             planHash: planRes.plan.planHash,
             summary: planRes.plan.summary,
             adapters: planRes.adapterDetections,
-            clusters: planRes.clusters.slice(0, flags.limit ?? 50),
+            clusters: slicedClusters,
+            clustersTotal: planRes.clusters.length,
+            clustersTruncated,
             advisories: planRes.plan.advisories,
-            possibleMatches: planRes.possibleMatches.slice(0, flags.limit ?? 50),
+            possibleMatches: slicedPossible,
+            possibleMatchesTotal: planRes.possibleMatches.length,
+            possibleMatchesTruncated,
+            truncated: clustersTruncated || possibleMatchesTruncated,
           }
         : planRes.plan;
 

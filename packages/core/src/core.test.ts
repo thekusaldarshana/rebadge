@@ -626,4 +626,81 @@ describe("ADR-0003 Compressed-Alphabet Aho-Corasick DFA & Expanded Styles", () =
     expect(grouped[0]?.count).toBe(2);
     expect(grouped[0]?.files).toEqual(["src/a.ts", "src/b.ts"]);
   });
+
+  it("matches spaced display-title forms for CamelCase/kebab multi-word brands", () => {
+    const from = normalizeBrandSpec({ name: "AcmeCloud" });
+    const toMulti = normalizeBrandSpec({ name: "NorthStar" });
+    const toSingle = normalizeBrandSpec({ name: "Cobalt" });
+
+    expect(generateForms(from.name).get("display-title")).toBe("Acme Cloud");
+
+    const sample = 'const title = "Acme Cloud";\nconst id = "AcmeCloud";\n';
+    expect(rewriteText(sample, { from, to: toMulti }).output).toBe(
+      'const title = "North Star";\nconst id = "NorthStar";\n',
+    );
+    expect(rewriteText(sample, { from, to: toSingle }).output).toBe(
+      'const title = "Cobalt";\nconst id = "Cobalt";\n',
+    );
+  });
+
+  it("distinguishes bare domains, semver package specs, filenames, code symbols, and reverse-DNS bundle IDs", () => {
+    // 1. Filenames, mixed-case code symbols, and storage keys must NOT classify as url-host
+    const nonDomains = [
+      ['const f = "acme-cloud.icns";', "acme-cloud", "code"],
+      ['const f = "install-acme-cloud.sh";', "acme-cloud", "code"],
+      ['const f = "acme-cloud.pub";', "acme-cloud", "code"],
+      ['const f = "AcmeCloud.AppImage";', "AcmeCloud", "code"],
+      ['const k = "acme-cloud.preferences.fallback";', "acme-cloud", "code"],
+      ['const u = "acme-cloud.service";', "acme-cloud", "code"],
+      ["See `acme-cloud.md` and `AcmeCloud.init`.", "acme-cloud", "markdown"],
+    ] as const;
+    for (const [line, needle, kind] of nonDomains) {
+      const start = line.indexOf(needle);
+      const ctx = classifyContext(line, start, start + needle.length, kind, "content");
+      expect(ctx.role, `expected non-domain for ${line}`).not.toBe("url-host");
+      expect(ctx.isReferenceLike, `expected non-reference for ${line}`).toBe(false);
+    }
+
+    // 2. Real bare domains and explicit-scheme URLs MUST still classify as url-host
+    for (const [line, needle, kind] of [
+      ['const host = "docs.acme-cloud.com";', "acme-cloud", "code"],
+      ['const host = "dev.acme-cloud.io";', "acme-cloud", "code"],
+      ['const url = "https://acme-cloud.sh/install";', "acme-cloud", "code"],
+      ["Visit acme-cloud.dev for docs.", "acme-cloud", "markdown"],
+    ] as const) {
+      const start = line.indexOf(needle);
+      const ctx = classifyContext(line, start, start + needle.length, kind, "content");
+      expect(ctx.role, `expected url-host for ${line}`).toBe("url-host");
+      expect(ctx.isReferenceLike, `expected referenceLike for ${line}`).toBe(true);
+    }
+
+    // 3. npm semver package specs must NOT classify as email; real emails MUST
+    for (const spec of [
+      '"acme-cloud@1.2.3"',
+      '"acme-cloud@0.0.39-nightly.20260905.1286"',
+      '"acme-cloud@v2.1.0-alpha.next"',
+    ]) {
+      const start = spec.indexOf("acme-cloud");
+      const ctx = classifyContext(spec, start, start + "acme-cloud".length, "code", "content");
+      expect(ctx.role, `expected non-email for ${spec}`).not.toBe("email");
+    }
+    const emailLine = 'const contact = "team@acme-cloud.com";';
+    const eStart = emailLine.indexOf("acme-cloud");
+    expect(
+      classifyContext(emailLine, eStart, eStart + "acme-cloud".length, "code", "content").role,
+    ).toBe("email");
+
+    // 4. Reverse-DNS bundle IDs classify with bundle-id: normalizedPattern (not url-host)
+    for (const [line, kind] of [
+      ['"appId": "com.owner.acme-cloud"', "config"],
+      ['const id = "dev.owner.acme-cloud";', "code"],
+      ['const id = "com.acme-cloud.desktop";', "code"],
+      ["<string>org.owner.acme-cloud</string>", "markup"],
+    ] as const) {
+      const start = line.indexOf("acme-cloud");
+      const ctx = classifyContext(line, start, start + "acme-cloud".length, kind, "content");
+      expect(ctx.role).not.toBe("url-host");
+      expect(ctx.normalizedPattern).toMatch(/^bundle-id:/);
+    }
+  });
 });

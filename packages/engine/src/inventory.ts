@@ -295,6 +295,7 @@ function resolveFileKind(relPath: string, presetData: ResolvedPresetData): FileK
 async function walkFileSystem(
   vfs: FileSystem,
   ignoreMatcher: (p: string) => boolean,
+  warnings?: string[],
 ): Promise<string[]> {
   const results: string[] = [];
   const stack: string[] = [""];
@@ -303,6 +304,12 @@ async function walkFileSystem(
     const dir = stack.pop();
     if (dir === undefined) break;
     const entries = await vfs.listDir(dir);
+    // Do not descend into nested git repositories (submodules, vendored checkouts, etc.),
+    // matching `git ls-files` behavior universally.
+    if (dir !== "" && entries.some((e) => e.name === ".git")) {
+      warnings?.push(`Skipping nested git repository "${dir}".`);
+      continue;
+    }
     for (const entry of entries) {
       const rel = dir ? `${dir}/${entry.name}` : entry.name;
       if (entry.name === ".git" || entry.name === "node_modules") continue;
@@ -318,6 +325,22 @@ async function walkFileSystem(
   }
 
   return results.sort();
+}
+
+/**
+ * List repository file paths without reading file contents (fast path for `init` adapter detection).
+ */
+export async function listRepoPaths(
+  vfs: FileSystem,
+  vcs?: Vcs,
+  ignoreGlobs: readonly string[] = [],
+  useGit = true,
+): Promise<readonly string[]> {
+  const ignoreMatcher = compileGlobList(ignoreGlobs);
+  if (useGit && vcs && (await vcs.isGitRepo())) {
+    return [...(await vcs.lsFiles())].filter((p) => !ignoreMatcher(p)).sort();
+  }
+  return walkFileSystem(vfs, ignoreMatcher);
 }
 
 /**
@@ -368,7 +391,7 @@ export async function buildInventory(options: InventoryOptions): Promise<Invento
     source = "git";
     rawPaths = [...(await vcs.lsFiles())].sort();
   } else {
-    rawPaths = await walkFileSystem(vfs, ignoreMatcher);
+    rawPaths = await walkFileSystem(vfs, ignoreMatcher, warnings);
   }
 
   const entries: InventoryEntry[] = [];

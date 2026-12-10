@@ -82,17 +82,15 @@ export async function rebrand(options: RebrandOptions): Promise<RebrandReport> {
     ...(options.configPath ? { configPath: options.configPath } : {}),
     ...(options.decisionsPath ? { decisionsPath: options.decisionsPath } : {}),
     ...(options.inlineConfig ? { inlineConfig: options.inlineConfig } : {}),
-    ...(options.from && options.to
+    ...(options.from !== undefined || options.to !== undefined || options.presets !== undefined
       ? {
           cliOverrides: {
-            from: options.from,
-            to: options.to,
-            ...(options.presets ? { presets: options.presets } : {}),
+            ...(options.from !== undefined ? { from: options.from } : {}),
+            ...(options.to !== undefined ? { to: options.to } : {}),
+            ...(options.presets !== undefined ? { presets: options.presets } : {}),
           },
         }
-      : options.presets
-        ? { cliOverrides: { presets: options.presets } }
-        : {}),
+      : {}),
   });
 
   if (!options.apply) {

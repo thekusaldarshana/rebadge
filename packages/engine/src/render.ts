@@ -64,18 +64,75 @@ function splitLinesPreservingLogical(text: string): string[] {
   return lines;
 }
 
+function groupAdjacentChanges(ops: readonly DiffOp[]): DiffOp[] {
+  const out: DiffOp[] = [];
+  let i = 0;
+  while (i < ops.length) {
+    const op = ops[i];
+    if (!op) break;
+    if (op.kind === "ctx") {
+      out.push(op);
+      i++;
+      continue;
+    }
+    const dels: DiffOp[] = [];
+    const adds: DiffOp[] = [];
+    let minOld = op.oldLine;
+    let minNew = op.newLine;
+    while (i < ops.length && ops[i]?.kind !== "ctx") {
+      const cur = ops[i];
+      if (!cur) break;
+      if (cur.oldLine < minOld) minOld = cur.oldLine;
+      if (cur.newLine < minNew) minNew = cur.newLine;
+      if (cur.kind === "del") dels.push(cur);
+      else adds.push(cur);
+      i++;
+    }
+    if (dels.length > 0) {
+      const firstDel = dels[0];
+      if (firstDel) {
+        out.push({ ...firstDel, oldLine: minOld, newLine: minNew });
+      }
+      for (let d = 1; d < dels.length; d++) {
+        const item = dels[d];
+        if (item) out.push(item);
+      }
+      for (const item of adds) out.push(item);
+    } else {
+      for (const item of adds) out.push(item);
+    }
+  }
+  return out;
+}
+
 function computeLineOps(beforeLines: readonly string[], afterLines: readonly string[]): DiffOp[] {
   // Fast O(N) path: rebrand edits almost always preserve line count.
+  // Group contiguous changed lines into standard unified-diff `-` then `+` blocks.
   if (beforeLines.length === afterLines.length) {
     const ops: DiffOp[] = [];
-    for (let i = 0; i < beforeLines.length; i++) {
+    let i = 0;
+    while (i < beforeLines.length) {
       const b = beforeLines[i] ?? "";
       const a = afterLines[i] ?? "";
       if (b === a) {
         ops.push({ kind: "ctx", line: b, oldLine: i + 1, newLine: i + 1 });
+        i++;
       } else {
-        ops.push({ kind: "del", line: b, oldLine: i + 1, newLine: i + 1 });
-        ops.push({ kind: "add", line: a, oldLine: i + 1, newLine: i + 1 });
+        const runStart = i;
+        while (i < beforeLines.length && (beforeLines[i] ?? "") !== (afterLines[i] ?? "")) {
+          i++;
+        }
+        for (let k = runStart; k < i; k++) {
+          ops.push({
+            kind: "del",
+            line: beforeLines[k] ?? "",
+            oldLine: k + 1,
+            newLine: runStart + 1,
+          });
+        }
+        for (let k = runStart; k < i; k++) {
+          ops.push({ kind: "add", line: afterLines[k] ?? "", oldLine: i + 1, newLine: k + 1 });
+        }
       }
     }
     return ops;
@@ -198,7 +255,7 @@ function computeLineOps(beforeLines: readonly string[], afterLines: readonly str
     });
   }
 
-  return ops;
+  return groupAdjacentChanges(ops);
 }
 
 function buildFileUnifiedDiff(

@@ -203,6 +203,12 @@ export const BASE_PRESET: PresetBundle = {
       advisoryIds: ["url-scheme"],
     },
     {
+      id: "update-feed",
+      description: "Auto-updater feed or code-signing identity configuration",
+      defaultAction: "review",
+      advisoryIds: ["update-feed-and-signing"],
+    },
+    {
       id: "runtime-state-path",
       description: "User home/config/data directory path",
       defaultAction: "rewrite",
@@ -303,6 +309,8 @@ export const BASE_PRESET: PresetBundle = {
     { surface: "svg-asset", priority: 430, pathGlobs: ["**/*.svg"] },
     { surface: "url-external", priority: 400, roles: ["url-host", "url-path"] },
     { surface: "email", priority: 400, roles: ["email"] },
+    { surface: "bundle-id", priority: 390, patternPrefixes: ["bundle-id:"] },
+    { surface: "package-scope", priority: 380, roles: ["package-spec", "import-specifier"] },
     {
       surface: "telemetry-key",
       priority: 360,
@@ -313,7 +321,17 @@ export const BASE_PRESET: PresetBundle = {
     {
       surface: "oauth-client",
       priority: 355,
-      linePatterns: ["(oauth|client_id|clientId|redirect_uri|redirectUri)"],
+      linePatterns: [
+        "(client_id|clientId|CLIENT_ID|client_secret|clientSecret|CLIENT_SECRET|redirect_uri|redirectUri|REDIRECT_URI|oauth[_-]?(client|app|redirect|callback|issuer|endpoint|provider|secret|authorize)[a-zA-Z0-9_-]*|oauth(Client|App|Redirect|Callback|Issuer|Endpoint|Provider|Secret)[a-zA-Z0-9_]*|OAUTH_(CLIENT|APP|REDIRECT|CALLBACK|ISSUER|ENDPOINT|PROVIDER|SECRET)[A-Z0-9_]*)\\s*[:=]",
+      ],
+    },
+    {
+      surface: "update-feed",
+      priority: 350,
+      matchedPatterns: ["^[A-Z][A-Z0-9_]{1,}$"],
+      linePatterns: [
+        "\\b[A-Z0-9_]*_(APPLE_TEAM_ID|APPLE_ID|ASC_APP_ID|SIGNING_KEY|SIGNING_CERT|SIGNING_IDENTITY|CODE_SIGN|CODESIGN|NOTARIZE|CSC_LINK|CSC_KEY_PASSWORD|KEYSTORE|UPDATER_PUBKEY|UPDATER_KEY|EXPO_PROJECT_ID|EAS_PROJECT_ID)[A-Z0-9_]*\\b",
+      ],
     },
     {
       surface: "runtime-state-path",
@@ -343,7 +361,6 @@ export const BASE_PRESET: PresetBundle = {
         "(process\\.env|import\\.meta\\.env|os\\.environ|std::env|ENV\\[|_HOME|_DIR|_TOKEN|_KEY|_URL|_PORT|_API)",
       ],
     },
-    { surface: "package-scope", priority: 260, roles: ["package-spec", "import-specifier"] },
     { surface: "comment", priority: 120, roles: ["comment"] },
     { surface: "prose", priority: 110, roles: ["prose"] },
     {

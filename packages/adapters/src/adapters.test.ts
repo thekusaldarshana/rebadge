@@ -280,4 +280,49 @@ describe("@rebadge/adapters — Phase 4 ecosystem adapters & advisories", () => 
     const licAfter = decodeBytes(await vfs.readBytes("LICENSE")).text ?? "";
     expect(licAfter).toContain("Copyright (c) 2024 Acme Cloud Inc.");
   });
+
+  it("detects monorepo Electron/Expo packages and ranks project Dockerfiles ahead of hidden/vendored paths", async () => {
+    const files: Record<string, string> = {
+      "package.json": JSON.stringify({ name: "acme-cloud-monorepo", private: true }),
+      "apps/desktop/package.json": JSON.stringify({
+        name: "@acmecloud/desktop",
+        devDependencies: { electron: "^35.0.0", "electron-builder": "^25.0.0" },
+        build: {
+          appId: "com.owner.acme-cloud",
+          notarize: true,
+        },
+      }),
+      "apps/mobile/app.config.ts": [
+        "export default {",
+        '  name: "Acme Cloud",',
+        '  scheme: "acme-cloud",',
+        '  ios: { bundleIdentifier: "com.owner.acme-cloud" },',
+        '  extra: { eas: { projectId: "1111-2222" } },',
+        "};",
+      ].join("\n"),
+      "deploy/docker/Dockerfile": "FROM node:22-alpine\nLABEL org.acme-cloud=1\n",
+    };
+    for (let i = 0; i < 12; i++) {
+      const idx = String(i).padStart(2, "0");
+      files[`.cache-sub/repo-${idx}/Dockerfile`] = "FROM scratch\n";
+    }
+
+    const { vfs, vcs } = await seedRepo(files);
+    const res = await buildPlan({
+      vfs,
+      vcs,
+      adapters: ALL_ADAPTERS,
+      cliOverrides: { from: "Acme Cloud", to: "Northstar" },
+    });
+
+    const byId = new Map(res.adapterDetections.map((d) => [d.adapterId, d]));
+    expect(byId.get("electron")?.evidence).toContain("apps/desktop/package.json#electron");
+    expect(byId.get("expo")?.evidence).toContain("apps/mobile/app.config.ts");
+    expect(byId.get("docker")?.evidence[0]).toBe("deploy/docker/Dockerfile");
+
+    const advIds = new Set(res.plan.advisories.map((a) => a.id));
+    expect(advIds.has("bundle-identity")).toBe(true);
+    expect(advIds.has("url-scheme")).toBe(true);
+    expect(advIds.has("update-feed-and-signing")).toBe(true);
+  });
 });

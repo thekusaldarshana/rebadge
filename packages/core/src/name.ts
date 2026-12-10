@@ -8,6 +8,7 @@ import { splitIdentifier, toLowerStable, toTitleWord, toUpperStable } from "./to
 
 export type StyleId =
   | "display"
+  | "display-title"
   | "display-lower"
   | "display-upper"
   | "pascal"
@@ -202,6 +203,7 @@ export function generateForms(name: Name): ReadonlyMap<StyleId, string> {
   const map = new Map<StyleId, string>();
 
   map.set("display", name.display);
+  map.set("display-title", titleWords.join(" "));
   map.set("display-lower", words.join(" "));
   map.set("display-upper", words.map((w) => toUpperStable(w)).join(" "));
   map.set("pascal", titleWords.join(""));
@@ -240,6 +242,7 @@ const STYLE_PRIORITY: readonly StyleId[] = [
   "joined-upper",
   "joined-lower",
   "display",
+  "display-title",
   "display-upper",
   "display-lower",
 ];

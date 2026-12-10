@@ -578,9 +578,23 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
     });
   }
 
+  const changedPaths: string[] = [
+    ...files.map((f) => f.path),
+    ...renames.flatMap((r) => [r.from, r.to]),
+  ];
+  const hasChangeInSubtree = (dirPrefix: string): boolean => {
+    if (changedPaths.length === 0) return false;
+    if (dirPrefix.length === 0) return true;
+    const prefixWithSlash = `${dirPrefix}/`;
+    return changedPaths.some((p) => p === dirPrefix || p.startsWith(prefixWithSlash));
+  };
+
   const regenMap = new Map<string, RegenerateStep>();
   for (const entry of inventory.entries) {
     if (entry.isLockfile && entry.regenerateCmd && entry.regenerateCmd.length > 0) {
+      const lastSlash = entry.path.lastIndexOf("/");
+      const lockDir = lastSlash >= 0 ? entry.path.slice(0, lastSlash) : "";
+      if (!hasChangeInSubtree(lockDir)) continue;
       const [command, ...args] = entry.regenerateCmd;
       if (!command) continue;
       regenMap.set(entry.path, {

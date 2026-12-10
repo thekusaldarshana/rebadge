@@ -61,6 +61,33 @@ function isBinaryBrandAssetPath(filePath: string): boolean {
   );
 }
 
+function isVendoredOrHiddenPath(filePath: string): boolean {
+  const norm = filePath.replaceAll("\\", "/");
+  const firstSeg = norm.split("/")[0] ?? "";
+  if (firstSeg.startsWith(".") && firstSeg !== ".github" && firstSeg !== ".changeset") {
+    return true;
+  }
+  return (
+    norm.startsWith("vendor/") ||
+    norm.startsWith("third_party/") ||
+    norm.includes("/vendor/") ||
+    norm.includes("/third_party/")
+  );
+}
+
+function isNamedBrandVisualAsset(filePath: string): boolean {
+  const base = filePath.slice(filePath.lastIndexOf("/") + 1).toLowerCase();
+  return (
+    base.includes("logo") ||
+    base.includes("icon") ||
+    base.includes("brand") ||
+    base.includes("favicon") ||
+    base.includes("splash") ||
+    base.includes("banner") ||
+    base.includes("wordmark")
+  );
+}
+
 /**
  * Evaluate all enabled advisories deterministically and return sorted Advisory objects.
  */
@@ -91,47 +118,54 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
       line: number;
       snippet: string;
       occurrenceIds: string[];
+      rank: number;
     }[] = [];
 
-    // 1. Surface-triggered evidence
+    // 1. Surface-triggered evidence (highest relevance: actual brand matches)
     if (entry.triggerSurfaces && entry.triggerSurfaces.length > 0) {
       for (const surface of entry.triggerSurfaces) {
-        const occs = bySurface.get(surface) ?? [];
-        for (const occ of occs.slice(0, 10)) {
+        const occs = [...(bySurface.get(surface) ?? [])].sort((a, b) => {
+          const av = isVendoredOrHiddenPath(a.where.file) ? 1 : 0;
+          const bv = isVendoredOrHiddenPath(b.where.file) ? 1 : 0;
+          if (av !== bv) return av - bv;
+          return a.where.file < b.where.file
+            ? -1
+            : a.where.file > b.where.file
+              ? 1
+              : a.where.line - b.where.line;
+        });
+        for (const occ of occs.slice(0, 12)) {
           evidence.push({
             file: occ.where.file,
             line: occ.where.line,
             snippet: occ.context.snippet,
             occurrenceIds: [occ.id],
+            rank: isVendoredOrHiddenPath(occ.where.file) ? 3 : 0,
           });
         }
       }
     }
 
     // 2. Adapter signals
-    const signals = signalsById.get(entry.id) ?? [];
-    for (const sig of signals.slice(0, 10)) {
+    const signals = [...(signalsById.get(entry.id) ?? [])].sort((a, b) => {
+      const av = isVendoredOrHiddenPath(a.file) ? 1 : 0;
+      const bv = isVendoredOrHiddenPath(b.file) ? 1 : 0;
+      if (av !== bv) return av - bv;
+      return a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line;
+    });
+    for (const sig of signals.slice(0, 12)) {
       evidence.push({
         file: sig.file,
         line: sig.line,
         snippet: sig.snippet,
         occurrenceIds: [],
+        rank: isVendoredOrHiddenPath(sig.file) ? 3 : 1,
       });
     }
 
     // 3. Special catalog triggers
     if (entry.id === "binary-brand-assets") {
-      for (const item of input.inventory) {
-        if (isBinaryBrandAssetPath(item.path)) {
-          evidence.push({
-            file: item.path,
-            line: 0,
-            snippet: `Binary/vector brand asset (${item.size} bytes)`,
-            occurrenceIds: [],
-          });
-        }
-      }
-      // Flag any SVG file containing brand occurrences (rewritten as text AND needs visual review)
+      // Flag any SVG file containing brand occurrences (highest priority)
       for (const occ of input.occurrences) {
         if (occ.where.file.toLowerCase().endsWith(".svg")) {
           evidence.push({
@@ -139,6 +173,23 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
             line: occ.where.line,
             snippet: `SVG text match ("${occ.matched.text}") — review visual layout/kerning`,
             occurrenceIds: [occ.id],
+            rank: isVendoredOrHiddenPath(occ.where.file) ? 3 : 0,
+          });
+        }
+      }
+      for (const item of input.inventory) {
+        if (isBinaryBrandAssetPath(item.path)) {
+          const rank = isVendoredOrHiddenPath(item.path)
+            ? 4
+            : isNamedBrandVisualAsset(item.path)
+              ? 1
+              : 2;
+          evidence.push({
+            file: item.path,
+            line: 0,
+            snippet: `Binary/vector brand asset (${item.size} bytes)`,
+            occurrenceIds: [],
+            rank,
           });
         }
       }
@@ -152,6 +203,7 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
             line: 0,
             snippet: `Skipped ${item.skipReason ?? "generated"} file (${item.size} bytes)`,
             occurrenceIds: [],
+            rank: isVendoredOrHiddenPath(item.path) ? 3 : 1,
           });
         }
       }
@@ -164,6 +216,7 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
           line: 0,
           snippet: `${step.command} ${step.args.join(" ")} — ${step.reason}`,
           occurrenceIds: [],
+          rank: isVendoredOrHiddenPath(step.path) ? 3 : 0,
         });
       }
     }
@@ -175,6 +228,7 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
           line: 0,
           snippet: stale.reason,
           occurrenceIds: [],
+          rank: 0,
         });
       }
     }
@@ -185,23 +239,32 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
         line: 0,
         snippet: "Publishable package manifest detected.",
         occurrenceIds: [],
+        rank: 0,
       });
     }
 
     const shouldEmit = entry.triggerAlways === true || evidence.length > 0;
     if (!shouldEmit) continue;
 
-    // Deduplicate & cap evidence deterministically
+    // Deduplicate, rank by relevance then path/line, and cap evidence deterministically
     const seenEvidence = new Set<string>();
     const dedupedEvidence = evidence
+      .sort(
+        (a, b) => a.rank - b.rank || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line),
+      )
       .filter((e) => {
         const key = `${e.file}:${e.line}:${e.snippet}`;
         if (seenEvidence.has(key)) return false;
         seenEvidence.add(key);
         return true;
       })
-      .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line))
-      .slice(0, 12);
+      .slice(0, 12)
+      .map(({ file, line, snippet, occurrenceIds }) => ({
+        file,
+        line,
+        snippet,
+        occurrenceIds,
+      }));
 
     const ack = ackMap.get(entry.id);
     emitted.push({

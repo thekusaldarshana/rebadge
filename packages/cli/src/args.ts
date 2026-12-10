@@ -194,8 +194,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   let command = "";
   let rest: readonly string[] = [];
 
-  if (getBool(values.help) && !first) {
+  if (getBool(values.help)) {
     command = "help";
+    rest = first ? [first, ...pos.slice(1)] : [];
   } else if (getBool(values.version) && !first) {
     command = "version";
   } else if (!first) {

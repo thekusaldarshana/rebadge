@@ -437,4 +437,80 @@ describe("@rebadge/cli", () => {
     expect(await vfs.exists("src/north-star.ts")).toBe(true);
     expect(await vfs.exists("src/acme-cloud.ts")).toBe(false);
   });
+
+  it("handles subcommand --help safely, detects nested presets in init, fails fast on escaping --out, and reports scan truncation metadata", async () => {
+    const vfs = new MemoryFileSystem(
+      {
+        "package.json": JSON.stringify({ name: "acme-cloud-root", private: true }),
+        "apps/desktop/package.json": JSON.stringify({
+          name: "@acmecloud/desktop",
+          devDependencies: { electron: "^35.0.0" },
+        }),
+        ".github/workflows/ci.yml": "name: Acme Cloud CI\non: [push]\n",
+        "deploy/docker/Dockerfile": "FROM node:22-alpine\n",
+        "src/index.ts": [
+          'export const a = "Acme Cloud";',
+          'export const b = "https://acme-cloud.com";',
+          'export const c = "team@acme-cloud.com";',
+          'export const d = "acme__Cloud";',
+          'export const e = "ACME:cloud";',
+          "",
+        ].join("\n"),
+      },
+      { root: "/cli-fixes-repo" },
+    );
+    const vcs = new FakeVcs({ isRepo: false });
+    const io = { vfs, vcs, isTty: false };
+
+    // 1. Subcommand --help prints help and NEVER executes `init`
+    const initHelp = await execCli(["init", "--help"], io);
+    expect(initHelp.exitCode).toBe(EXIT_CODES.SUCCESS);
+    expect(initHelp.stdout).toContain("rebadge");
+    expect(await vfs.exists("rebadge.jsonc")).toBe(false);
+
+    // 2. `rebadge init` detects nested presets across workflows, docker, and workspace desktop app
+    const initRes = await execCli(
+      ["init", "--from", "Acme Cloud", "--to", "North Star", "--json"],
+      io,
+    );
+    expect(initRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const initEnv = JsonEnvelopeSchema.parse(JSON.parse(initRes.stdout));
+    const initPresets = (initEnv.data as { presets: string[] }).presets;
+    expect(initPresets).toEqual(
+      expect.arrayContaining([
+        "oss-attribution",
+        "node-monorepo",
+        "electron",
+        "docker",
+        "github-actions",
+      ]),
+    );
+
+    // 3. Escaping --out fails fast with E_PATH_ESCAPE
+    const badOut = await execCli(["plan", "--out", "../escape.json", "--json"], io);
+    expect(badOut.exitCode).not.toBe(EXIT_CODES.SUCCESS);
+    const badEnv = JsonEnvelopeSchema.parse(JSON.parse(badOut.stdout));
+    expect(badEnv.error?.code).toBe("E_PATH_ESCAPE");
+
+    // 4. `scan --limit 1 --json` reports explicit truncation metadata
+    const scanRes = await execCli(["scan", "--limit", "1", "--json"], io);
+    expect(scanRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const scanEnv = JsonEnvelopeSchema.parse(JSON.parse(scanRes.stdout));
+    const scanData = scanEnv.data as {
+      clusters: unknown[];
+      clustersTotal: number;
+      clustersTruncated: boolean;
+      possibleMatches: unknown[];
+      possibleMatchesTotal: number;
+      possibleMatchesTruncated: boolean;
+      truncated: boolean;
+    };
+    expect(scanData.clusters.length).toBe(1);
+    expect(scanData.clustersTotal).toBeGreaterThan(1);
+    expect(scanData.clustersTruncated).toBe(true);
+    expect(scanData.possibleMatches.length).toBe(1);
+    expect(scanData.possibleMatchesTotal).toBeGreaterThan(1);
+    expect(scanData.possibleMatchesTruncated).toBe(true);
+    expect(scanData.truncated).toBe(true);
+  });
 });

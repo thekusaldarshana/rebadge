@@ -116,6 +116,227 @@ function isLineComment(line: string, relStart: number, fileKind: FileKind): bool
   return false;
 }
 
+/**
+ * Unambiguous bare DNS TLDs (excluding common source/package/asset extensions like
+ * .sh, .md, .py, .rs, .js, .ts, .go, .cc, .so, .pl, .pub, .sig, .zip, .mov, .in).
+ * URLs with explicit schemes (https://brand.sh) are always handled earlier by classifyUrl().
+ */
+const BARE_DOMAIN_TLDS = new Set([
+  "com",
+  "org",
+  "net",
+  "edu",
+  "gov",
+  "mil",
+  "int",
+  "io",
+  "dev",
+  "app",
+  "ai",
+  "co",
+  "cloud",
+  "tech",
+  "xyz",
+  "info",
+  "biz",
+  "site",
+  "online",
+  "tools",
+  "codes",
+  "software",
+  "systems",
+  "network",
+  "digital",
+  "studio",
+  "design",
+  "agency",
+  "ventures",
+  "labs",
+  "works",
+  "page",
+  "wiki",
+  "blog",
+  "news",
+  "chat",
+  "social",
+  "email",
+  "support",
+  "domains",
+  "host",
+  "hosting",
+  "space",
+  "world",
+  "zone",
+  "earth",
+  "life",
+  "live",
+  "link",
+  "click",
+  "today",
+  "guide",
+  "academy",
+  "foundation",
+  "community",
+  "company",
+  "consulting",
+  "solutions",
+  "engineering",
+  "technology",
+  "example",
+  "invalid",
+  "uk",
+  "de",
+  "fr",
+  "jp",
+  "au",
+  "ca",
+  "nl",
+  "se",
+  "ch",
+  "es",
+  "eu",
+  "br",
+  "kr",
+  "sg",
+  "nz",
+  "be",
+  "dk",
+  "fi",
+  "no",
+  "pt",
+  "cz",
+  "ie",
+  "il",
+  "za",
+  "mx",
+  "tw",
+  "hk",
+  "gg",
+  "fm",
+  "tv",
+  "me",
+  "ly",
+  "is",
+  "it",
+]);
+
+/**
+ * Leading labels that unconditionally indicate a reverse-DNS bundle/application identifier
+ * when followed by at least two more dot-separated segments (e.g. `com.acme.desktop`).
+ */
+const STRONG_REVERSE_DNS_ROOTS = new Set(["com", "org", "net", "edu", "gov", "mil"]);
+
+/**
+ * Leading TLD labels that indicate a reverse-DNS identifier when there are >= 3 segments
+ * and the final segment is NOT itself a bare DNS TLD (e.g. `dev.owner.brand`, `io.owner.brand`),
+ * distinguishing them from subdomains like `dev.brand.com` or `app.brand.io`.
+ */
+const CONTEXTUAL_REVERSE_DNS_ROOTS = new Set([
+  "io",
+  "dev",
+  "app",
+  "co",
+  "me",
+  "ai",
+  "uk",
+  "de",
+  "fr",
+  "jp",
+  "au",
+  "ca",
+  "nl",
+  "eu",
+  "ch",
+  "se",
+  "cloud",
+  "tech",
+  "gg",
+]);
+
+/**
+ * File extensions that must never be mistaken for the final segment of a reverse-DNS bundle ID.
+ */
+const NON_BUNDLE_EXTENSIONS = new Set([
+  "ts",
+  "tsx",
+  "mts",
+  "cts",
+  "js",
+  "jsx",
+  "mjs",
+  "cjs",
+  "json",
+  "jsonc",
+  "yaml",
+  "yml",
+  "toml",
+  "xml",
+  "plist",
+  "md",
+  "mdx",
+  "txt",
+  "sh",
+  "bash",
+  "zsh",
+  "ps1",
+  "cmd",
+  "bat",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "svg",
+  "ico",
+  "icns",
+  "icon",
+  "dmg",
+  "zip",
+  "gz",
+  "tgz",
+  "tar",
+  "exe",
+  "msi",
+  "deb",
+  "rpm",
+  "pkg",
+  "pub",
+  "sig",
+  "lock",
+  "log",
+  "map",
+  "css",
+  "scss",
+  "html",
+  "htm",
+  "sql",
+  "sqlite",
+  "db",
+  "py",
+  "rs",
+  "go",
+  "rb",
+  "php",
+  "java",
+  "kt",
+  "swift",
+  "c",
+  "cpp",
+  "h",
+  "hpp",
+  "cs",
+  "gradle",
+  "kts",
+  "pbxproj",
+  "service",
+  "timer",
+  "xcodeproj",
+  "imageset",
+]);
+
+const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+const BUNDLE_LABEL_RE = /^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$/;
+
 function looksLikeEmail(token: string): boolean {
   const at = token.indexOf("@");
   if (at <= 0 || at === token.length - 1) return false;
@@ -123,7 +344,15 @@ function looksLikeEmail(token: string): boolean {
   const local = token.slice(0, at);
   const domain = token.slice(at + 1);
   if (local.includes("/") || domain.includes("/")) return false;
-  return /^[a-zA-Z0-9._+-]+$/.test(local) && /^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(domain);
+  if (!/^[a-zA-Z0-9._+-]+$/.test(local)) return false;
+  // Reject semver package specs like `pkg@1.2.3` or `pkg@0.0.39-nightly.20260905.1286`
+  if (/^v?\d+\.\d+/.test(domain)) return false;
+  const labels = domain.split(".");
+  if (labels.length < 2) return false;
+  const tld = labels[labels.length - 1] ?? "";
+  // DNS TLDs are purely alphabetic (never numeric version segments like `.29` or `.1286`)
+  if (!/^[a-zA-Z]{2,24}$/.test(tld)) return false;
+  return labels.every((l) => /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(l));
 }
 
 function classifyUrl(
@@ -193,13 +422,34 @@ function looksLikeScopedPackage(token: string): boolean {
   return /^@[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(token);
 }
 
+function looksLikeReverseDnsBundleId(token: string): boolean {
+  if (token.includes("/") || token.includes("@") || token.includes(":")) return false;
+  const parts = token.split(".");
+  if (parts.length < 3) return false;
+  // Require strictly lowercase labels to avoid matching PascalCase/camelCase code expressions
+  if (!parts.every((p) => BUNDLE_LABEL_RE.test(p))) return false;
+  const first = parts[0] ?? "";
+  const last = parts[parts.length - 1] ?? "";
+  if (NON_BUNDLE_EXTENSIONS.has(last)) return false;
+  if (STRONG_REVERSE_DNS_ROOTS.has(first)) {
+    return !STRONG_REVERSE_DNS_ROOTS.has(last);
+  }
+  if (CONTEXTUAL_REVERSE_DNS_ROOTS.has(first)) {
+    // Distinguish `dev.owner.brand` (reverse-DNS) from `dev.brand.com` (normal subdomain)
+    return !BARE_DOMAIN_TLDS.has(last);
+  }
+  return false;
+}
+
 function looksLikeDomain(token: string): boolean {
   if (token.includes("/") || token.includes("@") || token.includes(":")) return false;
   const parts = token.split(".");
   if (parts.length < 2) return false;
+  // Bare domains in prose/strings must be lowercase DNS labels (rejects FooBar.baz, Brand.AppImage)
+  if (!parts.every((p) => DNS_LABEL_RE.test(p))) return false;
+  if (looksLikeReverseDnsBundleId(token)) return false;
   const tld = parts[parts.length - 1] ?? "";
-  if (!/^[a-z]{2,12}$/i.test(tld)) return false;
-  return parts.every((p) => /^[a-z0-9-]+$/i.test(p) && p.length > 0);
+  return BARE_DOMAIN_TLDS.has(tld);
 }
 
 /**
@@ -266,7 +516,11 @@ export function classifyContext(
     isReferenceLike = false;
     normalizedPattern = `comment:${matchedText}`;
   } else if (fileKind === "markdown" || fileKind === "text") {
-    if (looksLikeDomain(token)) {
+    if (looksLikeReverseDnsBundleId(token)) {
+      role = "prose";
+      isReferenceLike = false;
+      normalizedPattern = `bundle-id:${token.toLowerCase()}`;
+    } else if (looksLikeDomain(token)) {
       role = "url-host";
       isReferenceLike = true;
       normalizedPattern = `domain:${token.toLowerCase()}`;
@@ -281,6 +535,10 @@ export function classifyContext(
       role = "package-spec";
       isReferenceLike = false;
       normalizedPattern = `pkg:${token}`;
+    } else if (looksLikeReverseDnsBundleId(token)) {
+      role = kv ?? (isInsideQuotes(rawLine, relStart) ? "string-literal" : "value");
+      isReferenceLike = false;
+      normalizedPattern = `bundle-id:${token.toLowerCase()}`;
     } else if (kv !== null) {
       role = kv;
       normalizedPattern = `${kv}:${matchedText}`;
@@ -295,7 +553,11 @@ export function classifyContext(
     if (looksLikeScopedPackage(token)) {
       role = "package-spec";
       normalizedPattern = `pkg:${token}`;
-    } else if (looksLikeDomain(token) && token.includes(".")) {
+    } else if (looksLikeReverseDnsBundleId(token)) {
+      role = "string-literal";
+      isReferenceLike = false;
+      normalizedPattern = `bundle-id:${token.toLowerCase()}`;
+    } else if (looksLikeDomain(token)) {
       role = "url-host";
       isReferenceLike = true;
       normalizedPattern = `domain:${token.toLowerCase()}`;
@@ -303,6 +565,13 @@ export function classifyContext(
       role = "string-literal";
       normalizedPattern = `str:${matchedText}`;
     }
+  } else if (
+    (fileKind === "markup" || fileKind === "shell") &&
+    looksLikeReverseDnsBundleId(token)
+  ) {
+    role = "string-literal";
+    isReferenceLike = false;
+    normalizedPattern = `bundle-id:${token.toLowerCase()}`;
   } else {
     role = "identifier";
     normalizedPattern = `id:${matchedText}`;

@@ -35,11 +35,32 @@ function isRegistryImagePath(value: string): boolean {
   return firstSegment.includes(".") || firstSegment.includes(":") || value.includes("/");
 }
 
+function isVendoredOrHidden(p: string): boolean {
+  const first = p.split("/")[0] ?? "";
+  if (first.startsWith(".") && first !== ".github") return true;
+  return (
+    p.startsWith("vendor/") ||
+    p.startsWith("third_party/") ||
+    p.includes("/vendor/") ||
+    p.includes("/third_party/")
+  );
+}
+
 export const dockerAdapter: AdapterHook = {
   id: "docker",
 
   async detect(_vfs: FileSystem, files: readonly string[]): Promise<AdapterDetection | null> {
-    const evidence = files.filter((f) => isDockerfile(f) || isComposeFile(f));
+    const evidence = files
+      .filter((f) => isDockerfile(f) || isComposeFile(f))
+      .sort((a, b) => {
+        const av = isVendoredOrHidden(a) ? 1 : 0;
+        const bv = isVendoredOrHidden(b) ? 1 : 0;
+        if (av !== bv) return av - bv;
+        const ad = a.split("/").length;
+        const bd = b.split("/").length;
+        if (ad !== bd) return ad - bd;
+        return a < b ? -1 : a > b ? 1 : 0;
+      });
     if (evidence.length === 0) return null;
     return {
       adapterId: "docker",
