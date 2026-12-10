@@ -350,7 +350,15 @@ export const BASE_PRESET: PresetBundle = {
     {
       surface: "url-scheme",
       priority: 320,
-      linePatterns: ["[a-z][a-z0-9+.-]*://"],
+      patternPrefixes: ["url-scheme:"],
+    },
+    {
+      surface: "url-scheme",
+      priority: 320,
+      fileKinds: ["code", "config", "markup"],
+      linePatterns: [
+        "\\b(setAsDefaultProtocolClient|removeAsDefaultProtocolClient|isDefaultProtocolClient|registerSchemesAsPrivileged|CFBundleURLSchemes)\\b",
+      ],
       referenceLike: false,
     },
     {

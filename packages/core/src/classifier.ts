@@ -55,6 +55,8 @@ function isUrlChar(ch: string): boolean {
   return !`"'\`<>()[]{}\\|,;`.includes(ch);
 }
 
+const TRAILING_SENTENCE_PUNCT = ".!?:";
+
 function extractTokenAround(
   line: string,
   relStart: number,
@@ -64,6 +66,10 @@ function extractTokenAround(
   while (s > 0 && isUrlChar(line[s - 1] ?? "")) s -= 1;
   let e = relEnd;
   while (e < line.length && isUrlChar(line[e] ?? "")) e += 1;
+  // Strip trailing sentence punctuation (e.g. `https://acme.example.com.`) without clipping the match itself
+  while (e > relEnd && TRAILING_SENTENCE_PUNCT.includes(line[e - 1] ?? "")) {
+    e -= 1;
+  }
   return { token: line.slice(s, e), tokenStart: s, tokenEnd: e };
 }
 
@@ -254,6 +260,71 @@ const CONTEXTUAL_REVERSE_DNS_ROOTS = new Set([
 ]);
 
 /**
+ * Contextual reverse-DNS roots that are country/registry TLDs rather than common HTTP subdomain
+ * prefixes (unlike `dev.`, `app.`, `cloud.`, `tech.`).
+ */
+const NON_SUBDOMAIN_REVERSE_DNS_ROOTS = new Set([
+  "io",
+  "co",
+  "me",
+  "ai",
+  "uk",
+  "de",
+  "fr",
+  "jp",
+  "au",
+  "ca",
+  "nl",
+  "eu",
+  "ch",
+  "se",
+  "gg",
+]);
+
+/**
+ * Common build-flavor / sub-app suffixes on reverse-DNS bundle IDs that also appear in
+ * BARE_DOMAIN_TLDS (e.g. `dev.owner.product.dev`, `io.owner.product.app`).
+ */
+const BUNDLE_FLAVOR_TLD_OVERLAPS = new Set([
+  "dev",
+  "app",
+  "cloud",
+  "studio",
+  "tools",
+  "labs",
+  "live",
+  "chat",
+  "space",
+  "systems",
+  "software",
+  "network",
+]);
+
+const BUNDLE_ID_CONTEXT_RE =
+  /\b(?:appId|bundleId|bundleIdentifier|applicationId|CFBundleIdentifier|app_id|bundle_id|application_id|APP_ID|BUNDLE_ID|APPLICATION_ID)\b/i;
+
+/**
+ * Standard generic URI schemes that are never brand-owned custom deep-link protocols.
+ */
+const STANDARD_URI_SCHEMES = new Set([
+  "http",
+  "https",
+  "git",
+  "ssh",
+  "ws",
+  "wss",
+  "ftp",
+  "ftps",
+  "file",
+  "data",
+  "blob",
+  "about",
+  "mailto",
+  "tel",
+  "urn",
+]);
+
+/**
  * File extensions that must never be mistaken for the final segment of a reverse-DNS bundle ID.
  */
 const NON_BUNDLE_EXTENSIONS = new Set([
@@ -422,7 +493,16 @@ function looksLikeScopedPackage(token: string): boolean {
   return /^@[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(token);
 }
 
-function looksLikeReverseDnsBundleId(token: string): boolean {
+function classifyCustomUrlScheme(token: string, relStartInToken: number): string | null {
+  const schemeIdx = token.indexOf("://");
+  if (schemeIdx <= 0 || relStartInToken >= schemeIdx) return null;
+  const scheme = token.slice(0, schemeIdx).toLowerCase();
+  if (!/^[a-z][a-z0-9+.-]*$/.test(scheme)) return null;
+  if (STANDARD_URI_SCHEMES.has(scheme)) return null;
+  return `url-scheme:${scheme}://`;
+}
+
+function looksLikeReverseDnsBundleId(token: string, rawLine?: string): boolean {
   if (token.includes("/") || token.includes("@") || token.includes(":")) return false;
   const parts = token.split(".");
   if (parts.length < 3) return false;
@@ -436,18 +516,31 @@ function looksLikeReverseDnsBundleId(token: string): boolean {
   }
   if (CONTEXTUAL_REVERSE_DNS_ROOTS.has(first)) {
     // Distinguish `dev.owner.brand` (reverse-DNS) from `dev.brand.com` (normal subdomain)
-    return !BARE_DOMAIN_TLDS.has(last);
+    if (!BARE_DOMAIN_TLDS.has(last)) return true;
+    if (!STRONG_REVERSE_DNS_ROOTS.has(last)) {
+      // 4+ segment flavor-suffixed reverse-DNS IDs like `dev.owner.brand.dev`, `app.owner.brand.app`, `io.owner.brand.dev`
+      if (parts.length >= 4) {
+        if (first === last) return true;
+        if (NON_SUBDOMAIN_REVERSE_DNS_ROOTS.has(first) && BUNDLE_FLAVOR_TLD_OVERLAPS.has(last)) {
+          return true;
+        }
+      }
+      // Explicit bundle/app ID assignment context on the line (e.g. `appId: "app.owner.brand.dev"`)
+      if (rawLine && BUNDLE_ID_CONTEXT_RE.test(rawLine) && BUNDLE_FLAVOR_TLD_OVERLAPS.has(last)) {
+        return true;
+      }
+    }
   }
   return false;
 }
 
-function looksLikeDomain(token: string): boolean {
+function looksLikeDomain(token: string, rawLine?: string): boolean {
   if (token.includes("/") || token.includes("@") || token.includes(":")) return false;
   const parts = token.split(".");
   if (parts.length < 2) return false;
   // Bare domains in prose/strings must be lowercase DNS labels (rejects FooBar.baz, Brand.AppImage)
   if (!parts.every((p) => DNS_LABEL_RE.test(p))) return false;
-  if (looksLikeReverseDnsBundleId(token)) return false;
+  if (looksLikeReverseDnsBundleId(token, rawLine)) return false;
   const tld = parts[parts.length - 1] ?? "";
   return BARE_DOMAIN_TLDS.has(tld);
 }
@@ -499,6 +592,7 @@ export function classifyContext(
 
   // 1. Check URLs first (highest safety priority: external references)
   const urlInfo = classifyUrl(token, relInToken);
+  const customUrlScheme = urlInfo ? null : classifyCustomUrlScheme(token, relInToken);
   if (urlInfo) {
     role = urlInfo.role;
     isReferenceLike = true;
@@ -515,12 +609,23 @@ export function classifyContext(
     role = "comment";
     isReferenceLike = false;
     normalizedPattern = `comment:${matchedText}`;
+  } else if (customUrlScheme !== null) {
+    role =
+      fileKind === "markdown" || fileKind === "text"
+        ? "prose"
+        : isInsideQuotes(rawLine, relStart)
+          ? "string-literal"
+          : fileKind === "config"
+            ? (looksLikeKeyValue(rawLine, relStart, relEnd) ?? "value")
+            : "string-literal";
+    isReferenceLike = false;
+    normalizedPattern = customUrlScheme;
   } else if (fileKind === "markdown" || fileKind === "text") {
-    if (looksLikeReverseDnsBundleId(token)) {
+    if (looksLikeReverseDnsBundleId(token, rawLine)) {
       role = "prose";
       isReferenceLike = false;
       normalizedPattern = `bundle-id:${token.toLowerCase()}`;
-    } else if (looksLikeDomain(token)) {
+    } else if (looksLikeDomain(token, rawLine)) {
       role = "url-host";
       isReferenceLike = true;
       normalizedPattern = `domain:${token.toLowerCase()}`;
@@ -535,7 +640,7 @@ export function classifyContext(
       role = "package-spec";
       isReferenceLike = false;
       normalizedPattern = `pkg:${token}`;
-    } else if (looksLikeReverseDnsBundleId(token)) {
+    } else if (looksLikeReverseDnsBundleId(token, rawLine)) {
       role = kv ?? (isInsideQuotes(rawLine, relStart) ? "string-literal" : "value");
       isReferenceLike = false;
       normalizedPattern = `bundle-id:${token.toLowerCase()}`;
@@ -553,11 +658,11 @@ export function classifyContext(
     if (looksLikeScopedPackage(token)) {
       role = "package-spec";
       normalizedPattern = `pkg:${token}`;
-    } else if (looksLikeReverseDnsBundleId(token)) {
+    } else if (looksLikeReverseDnsBundleId(token, rawLine)) {
       role = "string-literal";
       isReferenceLike = false;
       normalizedPattern = `bundle-id:${token.toLowerCase()}`;
-    } else if (looksLikeDomain(token)) {
+    } else if (looksLikeDomain(token, rawLine)) {
       role = "url-host";
       isReferenceLike = true;
       normalizedPattern = `domain:${token.toLowerCase()}`;
@@ -567,7 +672,7 @@ export function classifyContext(
     }
   } else if (
     (fileKind === "markup" || fileKind === "shell") &&
-    looksLikeReverseDnsBundleId(token)
+    looksLikeReverseDnsBundleId(token, rawLine)
   ) {
     role = "string-literal";
     isReferenceLike = false;

@@ -165,9 +165,20 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
 
     // 3. Special catalog triggers
     if (entry.id === "binary-brand-assets") {
-      // Flag any SVG file containing brand occurrences (highest priority)
+      const coveredOccIds = new Set<string>();
+      const matchedAssetFiles = new Set<string>();
+      for (const item of evidence) {
+        matchedAssetFiles.add(item.file);
+        for (const id of item.occurrenceIds) coveredOccIds.add(id);
+      }
+      // Flag any SVG occurrence not already captured by the svg-asset surface trigger
       for (const occ of input.occurrences) {
-        if (occ.where.file.toLowerCase().endsWith(".svg")) {
+        if (
+          occ.where.file.toLowerCase().endsWith(".svg") &&
+          occ.surface !== "svg-asset" &&
+          !coveredOccIds.has(occ.id)
+        ) {
+          matchedAssetFiles.add(occ.where.file);
           evidence.push({
             file: occ.where.file,
             line: occ.where.line,
@@ -178,7 +189,7 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
         }
       }
       for (const item of input.inventory) {
-        if (isBinaryBrandAssetPath(item.path)) {
+        if (isBinaryBrandAssetPath(item.path) && !matchedAssetFiles.has(item.path)) {
           const rank = isVendoredOrHiddenPath(item.path)
             ? 4
             : isNamedBrandVisualAsset(item.path)
@@ -246,25 +257,33 @@ export function evaluateAdvisories(input: EvaluateAdvisoriesInput): readonly Adv
     const shouldEmit = entry.triggerAlways === true || evidence.length > 0;
     if (!shouldEmit) continue;
 
-    // Deduplicate, rank by relevance then path/line, and cap evidence deterministically
-    const seenEvidence = new Set<string>();
-    const dedupedEvidence = evidence
-      .sort(
-        (a, b) => a.rank - b.rank || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line),
-      )
-      .filter((e) => {
-        const key = `${e.file}:${e.line}:${e.snippet}`;
-        if (seenEvidence.has(key)) return false;
-        seenEvidence.add(key);
-        return true;
-      })
-      .slice(0, 12)
-      .map(({ file, line, snippet, occurrenceIds }) => ({
-        file,
-        line,
-        snippet,
-        occurrenceIds,
-      }));
+    // Deduplicate, rank by relevance then path/line, merge occurrenceIds per (file, line > 0), and cap at 12
+    const sortedEvidence = evidence.sort(
+      (a, b) => a.rank - b.rank || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line),
+    );
+    const mergedByKey = new Map<
+      string,
+      { file: string; line: number; snippet: string; occurrenceIds: string[] }
+    >();
+    for (const e of sortedEvidence) {
+      const key = e.line > 0 ? `${e.file}:${e.line}` : `${e.file}:0:${e.snippet}`;
+      const existing = mergedByKey.get(key);
+      if (existing) {
+        for (const id of e.occurrenceIds) {
+          if (!existing.occurrenceIds.includes(id)) {
+            existing.occurrenceIds.push(id);
+          }
+        }
+      } else {
+        mergedByKey.set(key, {
+          file: e.file,
+          line: e.line,
+          snippet: e.snippet,
+          occurrenceIds: [...e.occurrenceIds],
+        });
+      }
+    }
+    const dedupedEvidence = [...mergedByKey.values()].slice(0, 12);
 
     const ack = ackMap.get(entry.id);
     emitted.push({

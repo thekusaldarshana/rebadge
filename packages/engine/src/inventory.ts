@@ -269,10 +269,67 @@ function isMinifiedText(text: string): boolean {
   return false;
 }
 
-function hasGeneratedMarker(text: string, markers: readonly string[]): boolean {
-  const head = text.slice(0, 1024).toLowerCase();
-  for (const m of markers) {
-    if (head.includes(m.toLowerCase())) return true;
+function isHeaderCommentLine(
+  trimmed: string,
+  fileKind: FileKind,
+  inBlockComment: boolean,
+  inFrontmatter: boolean,
+): boolean {
+  if (inBlockComment) return true;
+  if (trimmed.startsWith("<!--")) return true;
+  if (fileKind === "markdown") {
+    return inFrontmatter && trimmed.startsWith("#");
+  }
+  return (
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/*") ||
+    trimmed.startsWith("*") ||
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("--") ||
+    trimmed.startsWith(";") ||
+    trimmed.startsWith("%") ||
+    trimmed.startsWith("::") ||
+    /^rem\b/i.test(trimmed)
+  );
+}
+
+function hasGeneratedMarker(text: string, markers: readonly string[], fileKind: FileKind): boolean {
+  if (markers.length === 0) return false;
+  const lowerMarkers = markers.map((m) => m.toLowerCase());
+  const lines = text.slice(0, 1024).split(/\r?\n/).slice(0, 15);
+  let inBlockComment = false;
+  let inFrontmatter = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = (lines[i] ?? "").trim();
+    if (fileKind === "markdown") {
+      if (i === 0 && trimmed === "---") {
+        inFrontmatter = true;
+        continue;
+      }
+      if (inFrontmatter && (trimmed === "---" || trimmed === "...")) {
+        inFrontmatter = false;
+        continue;
+      }
+    }
+
+    if (isHeaderCommentLine(trimmed, fileKind, inBlockComment, inFrontmatter)) {
+      const lower = trimmed.toLowerCase();
+      for (const m of lowerMarkers) {
+        if (lower.includes(m)) return true;
+      }
+    }
+
+    if (!inBlockComment) {
+      if (
+        (trimmed.startsWith("/*") && !trimmed.includes("*/")) ||
+        (trimmed.startsWith("<!--") && !trimmed.includes("-->"))
+      ) {
+        inBlockComment = true;
+      }
+    } else if (trimmed.includes("*/") || trimmed.includes("-->")) {
+      inBlockComment = false;
+    }
   }
   return false;
 }
@@ -565,13 +622,14 @@ export async function buildInventory(options: InventoryOptions): Promise<Invento
       continue;
     }
 
+    const resolvedKind = resolveFileKind(relPath, presetData);
     const isGenerated =
       attrGenerated === true ||
       generatedGlobMatcher(relPath) ||
-      hasGeneratedMarker(decoded.text, presetData.generatedMarkers) ||
+      hasGeneratedMarker(decoded.text, presetData.generatedMarkers, resolvedKind) ||
       isMinifiedText(decoded.text);
 
-    const baseFileKind = isGenerated ? "generated" : resolveFileKind(relPath, presetData);
+    const baseFileKind = isGenerated ? "generated" : resolvedKind;
     const editable = !isGenerated;
 
     entries.push({

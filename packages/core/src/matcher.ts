@@ -313,6 +313,113 @@ for (let c = 97; c <= 122; c++) ASCII_FLAGS[c] = ASCII_LOWER;
 for (let c = 65; c <= 90; c++) ASCII_FLAGS[c] = ASCII_UPPER;
 for (let c = 48; c <= 57; c++) ASCII_FLAGS[c] = ASCII_DIGIT;
 
+const ANSI_ESCAPED_PREFIXES = [
+  "\\x1b",
+  "\\x1B",
+  "\\033",
+  "\\e",
+  "\\u001b",
+  "\\u001B",
+  "\\u{1b}",
+  "\\u{1B}",
+] as const;
+
+function countPrecedingBackslashes(text: string, pos: number): number {
+  let count = 0;
+  let i = pos - 1;
+  while (i >= 0 && text.charCodeAt(i) === 92) {
+    count += 1;
+    i -= 1;
+  }
+  return count;
+}
+
+function isInsideQuotesOnLine(text: string, pos: number): boolean {
+  let lineStart = pos;
+  const minStart = Math.max(0, pos - 512);
+  while (
+    lineStart > minStart &&
+    text.charCodeAt(lineStart - 1) !== 10 &&
+    text.charCodeAt(lineStart - 1) !== 13
+  ) {
+    lineStart -= 1;
+  }
+  let quote = 0;
+  for (let i = lineStart; i < pos; i++) {
+    const c = text.charCodeAt(i);
+    if (quote !== 0) {
+      if (c === 92 && i + 1 < pos) {
+        i += 1;
+        continue;
+      }
+      if (c === quote) quote = 0;
+    } else if (c === 34 || c === 39 || c === 96) {
+      quote = c;
+    }
+  }
+  return quote !== 0;
+}
+
+/**
+ * Detect whether `start` sits immediately after an escape sequence whose final byte is an ASCII
+ * letter (e.g. ANSI CSI `\x1b[1;36m` or quoted `\n`, `\r`, `\t`). Bounded O(1) scan; rejects
+ * double-escaped backslashes (`\\n`) and unquoted Windows paths (`C:\newapp`).
+ */
+function isLeftEscapeBoundary(text: string, start: number): boolean {
+  if (start < 2) return false;
+  const prevCode = text.charCodeAt(start - 1);
+
+  // 1. Quoted string whitespace escapes: \n, \r, \t (odd number of preceding backslashes)
+  if (prevCode === 110 || prevCode === 114 || prevCode === 116) {
+    if (text.charCodeAt(start - 2) === 92) {
+      const slashes = countPrecedingBackslashes(text, start - 1);
+      if ((slashes & 1) === 1) {
+        const slashPos = start - 2;
+        const driveCode = slashPos >= 2 ? text.charCodeAt(slashPos - 2) : 0;
+        const isWinDrive =
+          slashPos >= 2 &&
+          text.charCodeAt(slashPos - 1) === 58 &&
+          driveCode < 128 &&
+          ((ASCII_FLAGS[driveCode] ?? 0) & ASCII_LETTER) !== 0;
+        if (!isWinDrive && isInsideQuotesOnLine(text, slashPos)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  // 2. ANSI CSI escape sequence ending at start - 1:
+  //    raw ESC `[` [0-9;:?]* [A-Za-z]  OR  escaped (\x1b|\033|\e|\u001b|\u{1b}) `[` [0-9;:?]* [A-Za-z]
+  if (prevCode < 128 && ((ASCII_FLAGS[prevCode] ?? 0) & ASCII_LETTER) !== 0) {
+    let i = start - 2;
+    const minParam = Math.max(0, start - 26);
+    while (i >= minParam) {
+      const c = text.charCodeAt(i);
+      if ((c >= 48 && c <= 57) || c === 59 || c === 58 || c === 63) {
+        i -= 1;
+      } else {
+        break;
+      }
+    }
+    if (i >= 1 && text.charCodeAt(i) === 91) {
+      if (text.charCodeAt(i - 1) === 0x1b) {
+        return true;
+      }
+      for (const prefix of ANSI_ESCAPED_PREFIXES) {
+        const pStart = i - prefix.length;
+        if (pStart >= 0 && text.startsWith(prefix, pStart)) {
+          const slashes = countPrecedingBackslashes(text, pStart + 1);
+          if ((slashes & 1) === 1) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
 /**
  * Check whether a candidate match `[start, end)` is word-aligned for its style.
  * Guarantees no mid-word corruption (e.g. `mask` never matches inside `masked`).
@@ -329,8 +436,9 @@ export function isWordAligned(
     if (prevCode < 128) {
       const prevFlags = ASCII_FLAGS[prevCode] ?? 0;
       if (prevFlags !== 0) {
-        if (pat.style === "scope") return false;
-        if (pat.startsWithWordChar) {
+        if (pat.style === "scope") {
+          if (!isLeftEscapeBoundary(text, start)) return false;
+        } else if (pat.startsWithWordChar) {
           const firstCode = pat.firstChar.charCodeAt(0);
           const firstFlags = firstCode < 128 ? (ASCII_FLAGS[firstCode] ?? 0) : -1;
           const caseBoundary =
@@ -344,7 +452,9 @@ export function isWordAligned(
             ((prevFlags & ASCII_LETTER) !== 0 &&
               (firstFlags >= 0 ? (firstFlags & ASCII_DIGIT) !== 0 : isDigitChar(pat.firstChar)));
           if (!caseBoundary && !digitBoundary) {
-            return false;
+            if (!isLeftEscapeBoundary(text, start)) {
+              return false;
+            }
           }
         }
       }

@@ -690,17 +690,103 @@ describe("ADR-0003 Compressed-Alphabet Aho-Corasick DFA & Expanded Styles", () =
       classifyContext(emailLine, eStart, eStart + "acme-cloud".length, "code", "content").role,
     ).toBe("email");
 
-    // 4. Reverse-DNS bundle IDs classify with bundle-id: normalizedPattern (not url-host)
+    // 4. Reverse-DNS bundle IDs classify with bundle-id: normalizedPattern (not url-host),
+    //    including flavor-suffixed 4-segment IDs like `dev.owner.brand.dev` and `io.owner.brand.dev`
     for (const [line, kind] of [
       ['"appId": "com.owner.acme-cloud"', "config"],
       ['const id = "dev.owner.acme-cloud";', "code"],
+      ['const id = "dev.owner.acme-cloud.dev";', "code"],
+      ['const id = "io.owner.acme-cloud.dev";', "code"],
+      ['const id = "app.owner.acme-cloud.app";', "code"],
+      ['appId: "app.owner.acme-cloud.dev",', "code"],
       ['const id = "com.acme-cloud.desktop";', "code"],
       ["<string>org.owner.acme-cloud</string>", "markup"],
     ] as const) {
       const start = line.indexOf("acme-cloud");
       const ctx = classifyContext(line, start, start + "acme-cloud".length, kind, "content");
-      expect(ctx.role).not.toBe("url-host");
-      expect(ctx.normalizedPattern).toMatch(/^bundle-id:/);
+      expect(ctx.role, `expected non-url-host for ${line}`).not.toBe("url-host");
+      expect(ctx.normalizedPattern, `expected bundle-id: for ${line}`).toMatch(/^bundle-id:/);
     }
+
+    // 5. Normal subdomains like `dev.acme-cloud.com`, `dev.acme-cloud.dev` (3-seg), and `https://dev.owner.acme-cloud.dev` remain url-host
+    for (const [line, kind] of [
+      ['const host = "dev.acme-cloud.com";', "code"],
+      ['const host = "dev.acme-cloud.dev";', "code"],
+      ['const url = "https://dev.owner.acme-cloud.dev";', "code"],
+    ] as const) {
+      const start = line.indexOf("acme-cloud");
+      const ctx = classifyContext(line, start, start + "acme-cloud".length, kind, "content");
+      expect(ctx.role, `expected url-host for ${line}`).toBe("url-host");
+      expect(ctx.isReferenceLike).toBe(true);
+    }
+
+    // 6. Trailing sentence punctuation on URLs, emails, and domains is stripped before normalization
+    const urlDot =
+      "Visit https://acme-cloud.example.com. For help email team@acme-cloud.example.com.";
+    const uStart = urlDot.indexOf("acme-cloud");
+    const uCtx = classifyContext(
+      urlDot,
+      uStart,
+      uStart + "acme-cloud".length,
+      "markdown",
+      "content",
+    );
+    expect(uCtx.role).toBe("url-host");
+    expect(uCtx.normalizedPattern).toBe("https://acme-cloud.example.com");
+
+    const emStart = urlDot.indexOf("acme-cloud", uStart + 1);
+    const emCtx = classifyContext(
+      urlDot,
+      emStart,
+      emStart + "acme-cloud".length,
+      "markdown",
+      "content",
+    );
+    expect(emCtx.role).toBe("email");
+    expect(emCtx.normalizedPattern).toBe("email:team@acme-cloud.example.com");
+
+    // 7. Custom protocol schemes classify as url-scheme:<scheme>:// while unrelated https:// URLs on prose lines do not
+    const schemeLine = 'const link = "acme-cloud://open/settings";';
+    const scStart = schemeLine.indexOf("acme-cloud");
+    const scCtx = classifyContext(
+      schemeLine,
+      scStart,
+      scStart + "acme-cloud".length,
+      "code",
+      "content",
+    );
+    expect(scCtx.normalizedPattern).toBe("url-scheme:acme-cloud://");
+    expect(scCtx.isReferenceLike).toBe(false);
+
+    const proseWithHttps = "Welcome to Acme Cloud — see https://github.com/org/repo for docs.";
+    const pStart = proseWithHttps.indexOf("Acme Cloud");
+    const pCtx = classifyContext(
+      proseWithHttps,
+      pStart,
+      pStart + "Acme Cloud".length,
+      "markdown",
+      "content",
+    );
+    expect(pCtx.role).toBe("prose");
+    expect(pCtx.normalizedPattern).toBe("prose:Acme Cloud");
+
+    // 8. ANSI CSI escapes and quoted \n/\r/\t escapes act as left word boundaries; \\n and Windows paths do not
+    const matcher = compileMatcher(normalizeBrandSpec({ name: "AcmeCloud" }));
+    const ansiSource = 'const label = "\\x1b[1;36macmecloud\\x1b[0m";';
+    expect(matchText(ansiSource, matcher).map((m) => m.text)).toEqual(["acmecloud"]);
+
+    const rawEscSource = `const label = "\x1b[1;36macmecloud\x1b[0m";`;
+    expect(matchText(rawEscSource, matcher).map((m) => m.text)).toEqual(["acmecloud"]);
+
+    const newlineSource = 'const md = "---\\nacmecloud-memory: true\\t\\racmecloud";';
+    expect(matchText(newlineSource, matcher).map((m) => m.text)).toEqual([
+      "acmecloud",
+      "acmecloud",
+    ]);
+
+    // Double-escaped \\n and unquoted Windows paths must NOT split mid-word identifiers
+    expect(matchText('const win = "C:\\\\nacmecloud";', matcher)).toEqual([]);
+    expect(matchText("C:\\nacmecloud\\file.txt", matcher)).toEqual([]);
+    expect(matchText('const word = "nacmecloud";', matcher)).toEqual([]);
   });
 });
