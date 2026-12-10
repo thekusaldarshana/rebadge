@@ -99,6 +99,15 @@ export class GitVcs implements Vcs {
       .sort();
   }
 
+  async lsUntrackedFiles(): Promise<readonly string[]> {
+    const res = await this.git(["ls-files", "--others", "--exclude-standard", "-z"]);
+    if (res.exitCode !== 0) return [];
+    return res.stdout
+      .split("\0")
+      .filter((s) => s.length > 0)
+      .sort();
+  }
+
   async status(): Promise<VcsStatus> {
     const isRepo = await this.isGitRepo();
     if (!isRepo) {
@@ -248,6 +257,7 @@ export class FakeVcs implements Vcs {
   branch: string | null;
   dirty: boolean;
   trackedFiles: string[];
+  untrackedFiles: string[];
   remote: string | null;
   readonly commits: CommitTrailerInfo[] = [];
 
@@ -258,6 +268,7 @@ export class FakeVcs implements Vcs {
       branch?: string | null;
       dirty?: boolean;
       trackedFiles?: string[];
+      untrackedFiles?: string[];
       remote?: string | null;
     } = {},
   ) {
@@ -266,6 +277,7 @@ export class FakeVcs implements Vcs {
     this.branch = options.branch ?? "main";
     this.dirty = options.dirty ?? false;
     this.trackedFiles = options.trackedFiles ?? [];
+    this.untrackedFiles = options.untrackedFiles ?? [];
     this.remote = options.remote ?? null;
   }
 
@@ -275,6 +287,10 @@ export class FakeVcs implements Vcs {
 
   async lsFiles(): Promise<readonly string[]> {
     return [...this.trackedFiles].sort();
+  }
+
+  async lsUntrackedFiles(): Promise<readonly string[]> {
+    return [...this.untrackedFiles].sort();
   }
 
   async status(): Promise<VcsStatus> {

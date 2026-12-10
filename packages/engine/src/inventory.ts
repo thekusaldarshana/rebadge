@@ -47,6 +47,7 @@ export interface InventoryResult {
   readonly editableEntries: readonly InventoryEntry[];
   readonly skippedEntries: readonly InventoryEntry[];
   readonly allPaths: readonly string[];
+  readonly untrackedSkipped: readonly string[];
   readonly treeHash: string;
   readonly totalBytesRead: number;
   readonly warnings: readonly string[];
@@ -60,6 +61,7 @@ export interface InventoryOptions {
   readonly excludeGlobs?: readonly string[];
   readonly limits?: Partial<InventoryLimits>;
   readonly useGit?: boolean;
+  readonly includeUntracked?: boolean;
 }
 
 interface GitAttributeRule {
@@ -444,9 +446,27 @@ export async function buildInventory(options: InventoryOptions): Promise<Invento
 
   let source: "git" | "walk" = "walk";
   let rawPaths: string[];
+  let untrackedSkipped: string[] = [];
   if (options.useGit !== false && vcs && (await vcs.isGitRepo())) {
     source = "git";
-    rawPaths = [...(await vcs.lsFiles())].sort();
+    const tracked = await vcs.lsFiles();
+    const untrackedRaw = vcs.lsUntrackedFiles ? await vcs.lsUntrackedFiles() : [];
+    const untrackedFiltered = untrackedRaw.filter(
+      (p) => !ignoreMatcher(p) && (!includeMatcher || includeMatcher(p)),
+    );
+    if (options.includeUntracked) {
+      rawPaths = [...new Set([...tracked, ...untrackedFiltered])].sort();
+    } else {
+      rawPaths = [...tracked].sort();
+      untrackedSkipped = untrackedFiltered;
+      if (untrackedSkipped.length > 0) {
+        const sample = untrackedSkipped.slice(0, 3).join(", ");
+        const suffix = untrackedSkipped.length > 3 ? ", ..." : "";
+        warnings.push(
+          `Skipped ${untrackedSkipped.length} untracked non-ignored file(s) in git repo (${sample}${suffix}). Stage them or pass --include-untracked (or set paths.includeUntracked: true) to include them.`,
+        );
+      }
+    }
   } else {
     rawPaths = await walkFileSystem(vfs, ignoreMatcher, warnings);
   }
@@ -660,6 +680,7 @@ export async function buildInventory(options: InventoryOptions): Promise<Invento
     editableEntries: entries.filter((e) => e.editable),
     skippedEntries: entries.filter((e) => !e.editable),
     allPaths: entries.map((e) => e.path),
+    untrackedSkipped,
     treeHash,
     totalBytesRead,
     warnings,

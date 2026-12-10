@@ -359,6 +359,28 @@ describe("@rebadge/mcp conformance & guardrails (P7.04, P7.05, P7.07)", () => {
       expect(applied.json.planHash).toBe(planHash);
       const updated = new TextDecoder().decode(await vfs.readBytes("src/app.ts"));
       expect(updated).toContain('APP_TITLE = "North Star"');
+
+      // Semantic handoff tool is read-only and returns bounded packet
+      const toolsRes = await client.listTools();
+      const handoffTool = toolsRes.tools.find((t) => t.name === "rebadge_handoff");
+      expect(handoffTool?.annotations?.readOnlyHint).toBe(true);
+      expect(handoffTool?.annotations?.destructiveHint).toBe(false);
+
+      const promptsRes = await client.listPrompts();
+      expect(promptsRes.prompts.map((p) => p.name)).toContain("semantic-finish");
+
+      const handoffRes = await callJsonTool(client, "rebadge_handoff", {
+        from: "Acme Cloud",
+        to: "North Star",
+      });
+      expect(handoffRes.isError).toBe(false);
+      expect(handoffRes.json.kind).toBe("handoff");
+      const handoffPayload = handoffRes.json.handoff as {
+        alreadyHandled: { doNotRedundantlySearchFor: string[] };
+        productCopyFiles: { path: string }[];
+      };
+      expect(handoffPayload.alreadyHandled.doNotRedundantlySearchFor).toContain("Acme Cloud");
+      expect(handoffPayload.productCopyFiles.some((f) => f.path === "package.json")).toBe(true);
     } finally {
       await client.close();
       await server.close();

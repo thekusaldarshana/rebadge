@@ -12,6 +12,7 @@ import {
 import {
   appendAdvisoryAcknowledgement,
   buildPlan,
+  buildSemanticHandoff,
   DEFAULT_CONFIG_PATH,
   detectOldBrand,
   evaluateRepo,
@@ -41,6 +42,7 @@ import {
   formatDoctor,
   formatEvaluate,
   formatExplain,
+  formatHandoff,
   formatPlanSummary,
   formatUnifiedDiff,
   formatVerify,
@@ -89,6 +91,7 @@ export function buildPlanInput(ctx: CommandContext) {
     adapters: ctx.adapters,
     reporter: ctx.reporter,
     ...(flags.config ? { configPath: flags.config } : {}),
+    ...(flags.includeUntracked ? { includeUntracked: true } : {}),
     ...(hasOverrides
       ? {
           cliOverrides: {
@@ -519,6 +522,39 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
         verify.planResult.warnings,
       ),
       humanText: formatVerify(verify, next, s),
+    };
+  }
+
+  if (command === "handoff") {
+    const planRes = await buildPlan(buildPlanInput(ctx));
+    const handoff = await buildSemanticHandoff({
+      ...buildPlanInput(ctx),
+      existingPlan: planRes,
+      ...(flags.limit !== undefined ? { maxSamples: flags.limit } : {}),
+    });
+    if (flags.out) {
+      await ctx.vfs.writeBytesAtomic(
+        flags.out,
+        new TextEncoder().encode(`${JSON.stringify(handoff, null, 2)}\n`),
+      );
+    }
+    const next: NextAction[] = handoff.verifiedClean
+      ? [
+          {
+            command: "rebadge verify --oracle",
+            why: "run project build/typecheck/tests after completing semantic follow-ups",
+          },
+        ]
+      : [
+          {
+            command: "rebadge plan",
+            why: "finish mechanical rebrand steps before semantic handoff edits",
+          },
+        ];
+    return {
+      exitCode: EXIT_CODES.SUCCESS,
+      envelope: buildSuccessEnvelope("handoff", handoff, next, planRes.warnings),
+      humanText: formatHandoff(handoff, next, s),
     };
   }
 

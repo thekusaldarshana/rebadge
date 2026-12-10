@@ -136,6 +136,131 @@ export function detectBrandCollisions(
   };
 }
 
+const ACRONYM_VOWEL_SOUND_LETTERS = new Set([
+  "A",
+  "E",
+  "F",
+  "H",
+  "I",
+  "L",
+  "M",
+  "N",
+  "O",
+  "R",
+  "S",
+  "X",
+]);
+
+const SILENT_H_PREFIX_RE = /^(?:hour|honest|honor|honour|heir)/;
+const CONSONANT_SOUND_VOWEL_PREFIX_RE =
+  /^(?:one|once)$|^(?:uni(?:corn|form|fy|lateral|on|que|son|t|ted|ty|vers)|use(?:r|ful|less|d|s)?$|usab|usag|usual|util|utop|euro|euph|eul|ukulele|uranium|uv)/;
+const ARTICLE_ROLES = new Set(["prose", "comment", "string-literal"]);
+const ARTICLE_BOUNDARY_BEFORE_RE = /^[\s([{"'`>—–,:;!?]$/;
+
+/**
+ * Determine the English indefinite article ("a" or "an") for a phrase based on the spoken
+ * phonetic onset of its leading word, or `null` if the phrase does not start with a letter.
+ */
+export function indefiniteArticleFor(phrase: string): "a" | "an" | null {
+  const m = /^([A-Za-z]+)/.exec(phrase);
+  if (!m?.[1]) return null;
+  const word = m[1];
+
+  // All-uppercase initialisms / acronyms (e.g., HTML, MCP, SQL, URL, UI, UUID)
+  const isAllUpper = word.length >= 2 && word === word.toUpperCase() && word !== word.toLowerCase();
+  if (isAllUpper) {
+    if (word === "UI" || word === "UUID") return "a";
+    if (!/[AEIOUY]/.test(word.slice(1))) {
+      return ACRONYM_VOWEL_SOUND_LETTERS.has(word[0] ?? "") ? "an" : "a";
+    }
+  }
+
+  const lower = word.toLowerCase();
+  if (SILENT_H_PREFIX_RE.test(lower)) return "an";
+  if (CONSONANT_SOUND_VOWEL_PREFIX_RE.test(lower)) return "a";
+  return /^[aeiou]/.test(lower) ? "an" : "a";
+}
+
+/**
+ * Expand a brand-replacement TextEdit backward to adjust a preceding English indefinite article
+ * (`a` <-> `an`) when the replacement changes the spoken phonetic onset in prose, comments, or
+ * string literals.
+ *
+ * Only modifies the article when the existing article matches the source brand's phonetic onset,
+ * preserving idempotence (I1), exact round-trip reversibility (I2), and non-overlap (`minStart`).
+ */
+export function adjustEnglishArticleEdit(
+  text: string,
+  edit: TextEdit,
+  matchedText: string,
+  role: string,
+  minStart = 0,
+): TextEdit {
+  if (!ARTICLE_ROLES.has(role)) return edit;
+  if (edit.replacement === matchedText) return edit;
+
+  const fromArticle = indefiniteArticleFor(matchedText);
+  const toArticle = indefiniteArticleFor(edit.replacement);
+  if (!fromArticle || !toArticle || fromArticle === toArticle) return edit;
+
+  let cursor = edit.start;
+  // Allow a single inline markdown wrapper immediately before the brand (e.g. a `Brand`)
+  if (
+    (role === "prose" || role === "comment") &&
+    cursor > minStart &&
+    (text[cursor - 1] === "`" || text[cursor - 1] === "*" || text[cursor - 1] === "_")
+  ) {
+    cursor -= 1;
+  }
+
+  // Require horizontal whitespace (same line) between article and brand
+  const wsEnd = cursor;
+  while (cursor > minStart && (text[cursor - 1] === " " || text[cursor - 1] === "\t")) {
+    cursor -= 1;
+  }
+  const wsStart = cursor;
+  if (wsStart === wsEnd) return edit;
+
+  // Extract preceding alphabetic word
+  let wordStart = wsStart;
+  while (wordStart > minStart && /[A-Za-z]/.test(text[wordStart - 1] ?? "")) {
+    wordStart -= 1;
+  }
+  if (wordStart === wsStart) return edit;
+
+  // Ensure word boundary before article (never touch hyphenated/path/identifier compounds)
+  if (wordStart > 0) {
+    const beforeChar = text[wordStart - 1] ?? "";
+    if (!ARTICLE_BOUNDARY_BEFORE_RE.test(beforeChar)) return edit;
+  }
+
+  const rawArticle = text.slice(wordStart, wsStart);
+  if (rawArticle.toLowerCase() !== fromArticle) return edit;
+
+  let nextArticle: string;
+  if (rawArticle === rawArticle.toLowerCase()) {
+    nextArticle = toArticle;
+  } else if (rawArticle === "AN") {
+    nextArticle = "A";
+  } else if (rawArticle === "An") {
+    nextArticle = "A";
+  } else if (rawArticle === "A") {
+    const replIsAllCaps =
+      edit.replacement.length > 1 &&
+      edit.replacement === edit.replacement.toUpperCase() &&
+      edit.replacement !== edit.replacement.toLowerCase();
+    nextArticle = replIsAllCaps ? "AN" : "An";
+  } else {
+    nextArticle = toArticle === "an" ? "An" : "A";
+  }
+
+  return {
+    ...edit,
+    start: wordStart,
+    replacement: `${nextArticle}${text.slice(wsStart, edit.start)}${edit.replacement}`,
+  };
+}
+
 /**
  * Apply non-overlapping UTF-16 character range edits in a single deterministic pass.
  */

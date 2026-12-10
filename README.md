@@ -19,7 +19,7 @@
 - **Protects what must stay intact:** Preserves `LICENSE`, copyright/attribution lines, `CHANGELOG.md`, lockfiles, generated/minified artifacts, and binary files. Ambiguous external URLs, domains, emails, and CI secrets are grouped into **review clusters** so you decide once per cluster.
 - **Honest advisories (`rebadge doctor`):** Surfaces 17 structured advisories — including runtime state paths (`~/.oldname`), OS bundle IDs, URL schemes, code-signing feeds, OAuth clients, CI secrets, and raster/SVG assets — with explicit `needsHuman: true` markers for identity-class decisions.
 - **Upstream sync + Radar (`rebadge sync`):** Replays your `rebadge.jsonc` and `.rebadge/decisions.jsonc` onto upstream commits in a throwaway worktree, merges the already-rebranded snapshot so git only sees real feature changes, and runs **Radar** to catch newly introduced upstream URLs/domains/packages.
-- **Agent-native:** Frozen JSON Contract v1 (`--json`), paged token-cheap review queues, a 13-tool stdio **MCP server** (`rebadge mcp`), and a portable agent skill pack ([`skills/rebadge/SKILL.md`](skills/rebadge/SKILL.md)).
+- **Agent-native & zero-redundancy:** Frozen JSON Contract v1 (`--json`), paged token-cheap review queues, a 17-tool stdio **MCP server** (`rebadge mcp`), a bounded **Semantic Handoff** packet (`rebadge handoff` / `rebadge_handoff`) that surfaces only what deterministic rewriting cannot decide, and a portable agent skill pack ([`skills/rebadge/SKILL.md`](skills/rebadge/SKILL.md)).
 - **Safe on untrusted repos:** Zero repo code execution, strict repo-root path/symlink confinement, ReDoS policy linting, ANSI escape sanitization, and zero network telemetry.
 
 ---
@@ -96,7 +96,7 @@ rebadge sync run --ref upstream/main
 | [`@rebadge/engine`](packages/engine) | Confined VFS, Git VCS, `plan` / `apply` / `undo` / `verify` / `evaluate`, `sync` engine |
 | [`@rebadge/adapters`](packages/adapters) | Format-preserving AST/structured adapters (`node`, `electron`, `expo`, `docker`, `github-actions`) |
 | [`@rebadge/cli`](packages/cli) | Human & `--json` CLI commands, exit codes `0`–`6`, terminal sanitization |
-| [`@rebadge/mcp`](packages/mcp) | Sandboxed stdio MCP server (13 tools, 5 resources, 3 prompts) |
+| [`@rebadge/mcp`](packages/mcp) | Sandboxed stdio MCP server (17 tools, 5 resources, 4 prompts) |
 | [`rebadge`](packages/rebadge) | Unscoped meta-package and `rebadge` CLI binary |
 
 ---

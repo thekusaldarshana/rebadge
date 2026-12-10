@@ -18,6 +18,7 @@ import {
   discoverPossibleMatches,
   evaluatePolicy,
   generateForms,
+  indefiniteArticleFor,
   isWordAligned,
   joinIdentifier,
   lintPolicy,
@@ -788,5 +789,97 @@ describe("ADR-0003 Compressed-Alphabet Aho-Corasick DFA & Expanded Styles", () =
     expect(matchText('const win = "C:\\\\nacmecloud";', matcher)).toEqual([]);
     expect(matchText("C:\\nacmecloud\\file.txt", matcher)).toEqual([]);
     expect(matchText('const word = "nacmecloud";', matcher)).toEqual([]);
+  });
+
+  it("adjusts English indefinite articles (a <-> an) across phonetic onset switches with exact round-trip", () => {
+    // Phonetic onset helper
+    expect(indefiniteArticleFor("Silver Peak")).toBe("a");
+    expect(indefiniteArticleFor("Orbit")).toBe("an");
+    expect(indefiniteArticleFor("Union")).toBe("a");
+    expect(indefiniteArticleFor("Hourglass")).toBe("an");
+    expect(indefiniteArticleFor("HTML")).toBe("an");
+    expect(indefiniteArticleFor("MCP")).toBe("an");
+    expect(indefiniteArticleFor("URL")).toBe("a");
+    expect(indefiniteArticleFor("UI")).toBe("a");
+    expect(indefiniteArticleFor("SILVER")).toBe("a");
+    expect(indefiniteArticleFor("ORBIT")).toBe("an");
+    expect(indefiniteArticleFor("@silverpeak/core")).toBeNull();
+
+    const prose = [
+      "Launch a Silver Peak workspace.",
+      "A Silver Peak CLI with a `Silver Peak` plugin.",
+      "A SILVER PEAK SERVER is running.",
+      "Keep pre-existing mismatch untouched: an Silver Peak note.",
+      "Do not touch hyphenated compounds: foo-a Silver Peak bar.",
+    ].join("\n");
+
+    const forward = rewriteText(prose, {
+      from: { name: "Silver Peak" },
+      to: { name: "Orbit" },
+      fileKind: "markdown",
+    });
+
+    expect(forward.output).toBe(
+      [
+        "Launch an Orbit workspace.",
+        "An Orbit CLI with an `Orbit` plugin.",
+        "AN ORBIT SERVER is running.",
+        "Keep pre-existing mismatch untouched: an Orbit note.",
+        "Do not touch hyphenated compounds: foo-a Orbit bar.",
+      ].join("\n"),
+    );
+
+    // Idempotence (I1)
+    expect(
+      checkTextIdempotence(prose, {
+        from: { name: "Silver Peak" },
+        to: { name: "Orbit" },
+        fileKind: "markdown",
+      }).ok,
+    ).toBe(true);
+
+    // Exact round-trip (I2) on grammatically aligned sentences
+    const cleanProse = [
+      "Launch a Silver Peak workspace.",
+      "A Silver Peak CLI with a `Silver Peak` plugin.",
+      "A SILVER PEAK SERVER is running.",
+    ].join("\n");
+    const fwdClean = rewriteText(cleanProse, {
+      from: { name: "Silver Peak" },
+      to: { name: "Amber Orbit" },
+      fileKind: "markdown",
+    });
+    expect(fwdClean.output).toBe(
+      [
+        "Launch an Amber Orbit workspace.",
+        "An Amber Orbit CLI with an `Amber Orbit` plugin.",
+        "AN AMBER ORBIT SERVER is running.",
+      ].join("\n"),
+    );
+    const backClean = rewriteText(fwdClean.output, {
+      from: { name: "Amber Orbit" },
+      to: { name: "Silver Peak" },
+      fileKind: "markdown",
+    });
+    expect(backClean.output).toBe(cleanProse);
+
+    // Also works in code comments and string literals, but never corrupts identifiers
+    const code = [
+      "// Start a Silver Peak daemon",
+      'const msg = "Install a Silver Peak plugin";',
+      "const a = SilverPeak;",
+    ].join("\n");
+    const codeFwd = rewriteText(code, {
+      from: { name: "Silver Peak" },
+      to: { name: "Orbit" },
+      fileKind: "code",
+    });
+    expect(codeFwd.output).toBe(
+      [
+        "// Start an Orbit daemon",
+        'const msg = "Install an Orbit plugin";',
+        "const a = Orbit;",
+      ].join("\n"),
+    );
   });
 });

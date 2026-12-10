@@ -22,6 +22,7 @@ import {
   type PlanBuildResult,
   type PlanDiffResult,
   type ResolvedConfig,
+  type SemanticHandoff,
   type VerifyResult,
 } from "@rebadge/engine";
 
@@ -475,6 +476,108 @@ export function formatDiffStat(diff: PlanDiffResult, s: Styler): string {
   return `${lines.join("\n")}\n`;
 }
 
+export function formatHandoff(
+  handoff: SemanticHandoff,
+  next: readonly NextAction[],
+  s: Styler,
+): string {
+  const lines: string[] = [];
+  const statusTag = handoff.verifiedClean
+    ? s.green("MECHANICAL CLEAN")
+    : s.yellow("MECHANICAL PENDING");
+  lines.push(
+    `${s.bold("Semantic Handoff:")} ${sanitizeTerminalText(handoff.from)} → ${s.bold(sanitizeTerminalText(handoff.to))}  [${statusTag}]  plan ${s.cyan(handoff.planHash)}`,
+  );
+  lines.push(
+    `  ${s.dim("Already handled")}  ${handoff.alreadyHandled.filesScanned} files scanned · ${handoff.alreadyHandled.mechanicalRewritesPending} pending rewrites · ${handoff.alreadyHandled.protectedSpans} protected spans`,
+  );
+
+  if (handoff.mechanicalGate.openReviewClustersTotal > 0) {
+    lines.push(
+      `  ${s.yellow("Review gate")}     ${handoff.mechanicalGate.openReviewClustersTotal} open review cluster(s) → resolve with \`rebadge review\` / \`rebadge decide\``,
+    );
+  }
+  if (handoff.untrackedAndIgnoredHits.length > 0) {
+    lines.push("");
+    lines.push(
+      `${s.bold("Untracked / gitignored native files with old brand")} (${handoff.untrackedAndIgnoredHits.length}):`,
+    );
+    for (const hit of handoff.untrackedAndIgnoredHits.slice(0, 12)) {
+      const loc = hit.sampleLine ? `:${hit.sampleLine}` : "";
+      lines.push(
+        `  [${hit.kind}] ${s.cyan(`${sanitizeTerminalText(hit.path)}${loc}`)} (${hit.matches} match(es))`,
+      );
+    }
+  }
+  if (handoff.brandWordFragments.length > 0) {
+    lines.push("");
+    lines.push(
+      `${s.bold("Shortened brand word fragments")} (${handoff.brandWordFragments.length}):`,
+    );
+    for (const frag of handoff.brandWordFragments) {
+      lines.push(
+        `  ${s.yellow(sanitizeTerminalText(frag.word))}  (${frag.occurrences}x in ${frag.fileCount} file(s))`,
+      );
+      for (const sample of frag.samples.slice(0, 5)) {
+        lines.push(
+          `    ${s.dim(`${sanitizeTerminalText(sample.file)}:${sample.line}`)}  ${sanitizeTerminalText(sample.snippet)}`,
+        );
+      }
+    }
+  }
+  if (handoff.upstreamRepoReferences.length > 0) {
+    lines.push("");
+    lines.push(
+      `${s.bold("External repository references")} (${handoff.upstreamRepoReferences.length}):`,
+    );
+    for (const ref of handoff.upstreamRepoReferences.slice(0, 10)) {
+      lines.push(
+        `  ${s.cyan(sanitizeTerminalText(ref.url))}  (${ref.occurrences}x in ${ref.files.map((f) => sanitizeTerminalText(f)).join(", ")})`,
+      );
+    }
+  }
+  if (handoff.productCopyFiles.length > 0) {
+    lines.push("");
+    lines.push(`${s.bold("Targeted product copy files")} (${handoff.productCopyFiles.length}):`);
+    for (const f of handoff.productCopyFiles.slice(0, 12)) {
+      lines.push(`  [${f.category}] ${s.cyan(sanitizeTerminalText(f.path))}`);
+      if (f.metadataFields && f.metadataFields.length > 0) {
+        const preview = f.metadataFields
+          .map((mf) => `${mf.field}=${sanitizeTerminalText(mf.value)}`)
+          .join(" · ");
+        lines.push(`    ${s.dim(preview)}`);
+      }
+    }
+  }
+  if (handoff.needsHumanAdvisories.length > 0) {
+    lines.push("");
+    lines.push(
+      `${s.bold("Human identity decisions required")} (${handoff.needsHumanAdvisories.length}):`,
+    );
+    for (const adv of handoff.needsHumanAdvisories) {
+      const badge = adv.status === "acknowledged" ? s.green("ack") : s.yellow("open");
+      lines.push(`  ${s.cyan(adv.id)} [${badge}] ${sanitizeTerminalText(adv.title)}`);
+    }
+  }
+  if (handoff.visualBrandAssets.length > 0) {
+    lines.push("");
+    lines.push(`${s.bold("Visual brand assets")} (${handoff.visualBrandAssets.length}):`);
+    for (const asset of handoff.visualBrandAssets.slice(0, 10)) {
+      lines.push(`  [${asset.kind}] ${sanitizeTerminalText(asset.path)}`);
+    }
+  }
+  if (handoff.recommendedSteps.length > 0) {
+    lines.push("");
+    lines.push(s.bold("Recommended zero-redundancy checklist:"));
+    for (const step of handoff.recommendedSteps) {
+      lines.push(`  ${step.priority}. [${step.owner}] ${sanitizeTerminalText(step.action)}`);
+    }
+  }
+
+  appendNextLines(lines, next, s);
+  return `${lines.join("\n")}\n`;
+}
+
 export function formatErrorText(err: RebadgeError, s: Styler): string {
   const lines = [
     `${s.red(`Error [${err.code}]:`)} ${err.message}`,
@@ -502,6 +605,7 @@ Commands:
   decide <clusterId>  Record a durable decision (--as protect|rewrite --reason <text>)
   apply               Apply plan transactionally (--plan, --diff, --dry-run, --yes, --allow-open, --allow-dirty, --regenerate, --commit)
   verify              Verify zero leftovers, idempotence, adapter checks (--oracle, --strict)
+  handoff             Emit compact semantic handoff packet for AI agents/humans (--out, --limit)
   undo                Restore working tree byte-for-byte from .rebadge/ledger/
   explain <target>    Show policy trace & provenance for a cluster, occurrence, or file[:line]
   config explain      Show effective layered configuration with provenance
@@ -515,6 +619,7 @@ Global options:
   --json              Emit structured v1 JSON envelope
   --cwd <dir>         Target repository directory (default: current directory)
   --config <path>     Path to config file (default: rebadge.jsonc)
+  --include-untracked Include untracked non-ignored files in git repositories
   --quiet             Suppress non-essential output
   --verbose           Emit stage timings to stderr
   --no-color          Disable ANSI colors (also honors NO_COLOR env var)
@@ -523,19 +628,29 @@ Global options:
   --version, -v       Show version
 `;
 
-export const AGENT_DOCS_SNIPPET = `# Rebadge Agent Workflow
+export const AGENT_DOCS_SNIPPET = `# Rebadge Agent Workflow (Zero-Redundancy Harness)
 
-Use \`rebadge\` in JSON mode (or via the MCP server) for safe, deterministic rebranding:
+Let \`rebadge\` handle all deterministic/mechanical rebranding first, then use \`rebadge handoff --json\` (or \`rebadge_handoff\` via MCP) for the tiny remaining semantic pass. **Never** run global sed/find-replace and **never** redundantly grep for canonical old-brand variants after \`rebadge verify\` passes.
 
+## Phase 1 — Deterministic Mechanical Rebrand (Zero AI Tokens Spent Editing)
 1. \`rebadge scan --json\` — inspect brand surfaces, detected adapters, and possible matches (read-only).
 2. \`rebadge discover --json\` — inspect non-canonical/near-miss variants; add desired ones via \`rebadge override add "<from>" "<to>"\` or \`rebadge discover --accept\`.
-3. \`rebadge plan --json\` — build canonical plan and get \`planHash\` + open review clusters (use \`--out rebadge.plan.json\` to save a hash-anchored artifact).
-4. \`rebadge review list --json\` / \`rebadge review show <clusterId> --json\` — inspect clusters.
+3. \`rebadge plan --json\` — build canonical plan and get \`planHash\` + open review clusters (pass \`--include-untracked\` if untracked source files exist).
+4. \`rebadge review list --json\` / \`rebadge review show <clusterId> --json\` — inspect ambiguous clusters.
 5. \`rebadge decide <clusterId> --as protect|rewrite --reason "<why>" --by agent --json\` — persist decisions.
-6. \`rebadge doctor --json\` — review advisories; stop and ask a human for any \`needsHuman: true\` item.
-7. \`rebadge diff --json\` (or \`rebadge diff --stat\`) — preview exact unified diff before mutating disk.
+6. \`rebadge doctor --json\` — review advisories; stop and ask a human for any \`needsHuman: true\` item (bundle IDs, signing keys, OAuth, domains).
+7. \`rebadge diff --stat --json\` — preview exact diff before mutating disk.
 8. \`rebadge apply --plan-hash <planHash> --yes --json\` — apply transactionally (lockfiles untouched unless \`--regenerate\`).
-9. \`rebadge verify --json\` — verify 0 leftovers and idempotence (use \`rebadge undo\` to revert byte-for-byte).
+9. \`rebadge verify --json\` — confirm 0 leftovers and idempotence (use \`rebadge undo\` to revert byte-for-byte).
+
+## Phase 2 — Targeted Semantic Finish (Single Bounded Packet)
+10. \`rebadge handoff --json\` (or MCP \`rebadge_handoff\`) — returns ONE bounded packet containing ONLY what deterministic rewriting cannot decide:
+    - \`brandWordFragments\`: shortened single-word brand nicknames (exact \`file:line\`)
+    - \`upstreamRepoReferences\`: grandparent/external repository URLs in scripts, CI, and manifests
+    - \`productCopyFiles\`: top-level README/AGENTS docs + inline manifest metadata (\`description\`, \`author\`, \`homepage\`)
+    - \`untrackedAndIgnoredHits\`: untracked files & gitignored native mobile/desktop manifests (\`android/\`, \`ios/\`)
+    - \`visualBrandAssets\` & \`needsHumanAdvisories\`: design assets and human-owned identity decisions
+11. Edit ONLY the targeted files flagged in the handoff packet, present \`needsHumanAdvisories\` + \`visualBrandAssets\` to the human, and run project typecheck/tests.
 
 ## MCP Server Config
 

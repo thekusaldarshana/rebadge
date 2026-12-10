@@ -53,6 +53,7 @@ export interface CommitTrailerInfo {
 export interface Vcs {
   isGitRepo(): Promise<boolean>;
   lsFiles(): Promise<readonly string[]>;
+  lsUntrackedFiles?(): Promise<readonly string[]>;
   status(): Promise<VcsStatus>;
   remoteUrl(remote?: string): Promise<string | null>;
   mv(fromRelPath: string, toRelPath: string): Promise<void>;

@@ -15,17 +15,18 @@ Use `rebadge` whenever a user asks to rebrand, rename, white-label, or fork-and-
 4. **Never apply with open review clusters** (`--allow-open` is emergency-only). Inspect every cluster and record a reasoned decision (`protect` or `rewrite`) with `rebadge decide` / `rebadge_decide`.
 5. **Never decide `needsHuman: true` identity advisories alone.** Always present `bundle-identity`, `url-scheme`, `update-feed-and-signing`, `oauth-clients`, and `registry-name` advisories explicitly to the human and ask for confirmation.
 6. **Always pass `--plan-hash` / `planHash` to apply**, and always run `rebadge verify` / `rebadge_verify` afterwards.
+7. **Zero redundant scanning:** After `rebadge verify` passes, **never** grep the repository for canonical old-brand forms listed in `alreadyHandled.doNotRedundantlySearchFor`. Call `rebadge handoff --json` / `rebadge_handoff` ONCE and touch only the targeted semantic files it surfaces.
 
 ## Standard Rebrand Workflow
 
 ### 1. Inspect (Read-Only)
-- CLI: `rebadge doctor --json`
-- MCP: `rebadge_inspect`
-- Note detected adapters, brand surfaces, and every advisory where `needsHuman === true`.
+- CLI: `rebadge doctor --json` and `rebadge discover --json`
+- MCP: `rebadge_inspect` and `rebadge_discover`
+- Note detected adapters, brand surfaces, near-miss variants (persist wanted ones with `rebadge override add` / `rebadge_override_add`), and every advisory where `needsHuman === true`.
 
 ### 2. Initialize & Plan (Read-Only)
-- CLI: `rebadge init --from "<Old Brand>" --to "<New Brand>" --json` then `rebadge plan --json`
-- MCP: `rebadge_plan` (with `savePlan: true` if desired)
+- CLI: `rebadge init --from "<Old Brand>" --to "<New Brand>" --json` then `rebadge plan --json` (pass `--include-untracked` if warnings report untracked source files)
+- MCP: `rebadge_plan` (with `savePlan: true` or `includeUntracked: true` if needed)
 - Record `planHash` and check `openReviewClusterCount`.
 
 ### 3. Triage the Review Queue
@@ -37,12 +38,21 @@ Use `rebadge` whenever a user asks to rebrand, rename, white-label, or fork-and-
 ### 4. Apply Transactionally
 - CLI: `rebadge apply --plan-hash <planHash> --json`
 - MCP: `rebadge_apply({ planHash })`
-- If anything goes wrong, `rebadge undo` / `rebadge_undo` restores the pre-apply tree from `.rebadge/ledger.json`.
+- If anything goes wrong, `rebadge undo` / `rebadge_undo` restores the pre-apply tree from `.rebadge/ledger/`.
 
-### 5. Verify & Report Advisories to Human
+### 5. Verify Mechanical Cleanliness
 - CLI: `rebadge verify --json` (and `--oracle` if configured)
 - MCP: `rebadge_verify`
-- Summarize: files edited/renamed, decisions recorded, verification status, and **every open advisory** (highlighting all `needsHuman: true` items first). See [references/advisory-playbooks.md](references/advisory-playbooks.md).
+
+### 6. Semantic Handoff (Zero-Redundancy Finish)
+- CLI: `rebadge handoff --json`
+- MCP: `rebadge_handoff`
+- Act **only** on the bounded semantic items returned in the handoff packet:
+  - `brandWordFragments`: shortened single-word brand nicknames at exact `file:line`
+  - `upstreamRepoReferences`: grandparent/external repository URLs in scripts, CI, and manifests
+  - `productCopyFiles`: top-level README/AGENTS docs + inline manifest metadata (`description`, `author`, `homepage`)
+  - `untrackedAndIgnoredHits`: untracked files (fix via `--include-untracked`) or gitignored native manifests (`android/`, `ios/`)
+- Present all `needsHumanAdvisories` and `visualBrandAssets` explicitly to the human (see [references/advisory-playbooks.md](references/advisory-playbooks.md)).
 
 ## Upstream Sync Workflow
 

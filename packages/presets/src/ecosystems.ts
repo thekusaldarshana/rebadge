@@ -33,7 +33,14 @@ export const OSS_ATTRIBUTION_PRESET: PresetBundle = {
     {
       surface: "changelog",
       priority: 590,
-      pathGlobs: ["CHANGELOG*", "CHANGES*", "HISTORY*", ".changeset/**", "**/CHANGELOG*"],
+      pathGlobs: [
+        "CHANGELOG*",
+        "CHANGES*",
+        "HISTORY*",
+        ".changeset/*.md",
+        "**/.changeset/*.md",
+        "**/CHANGELOG*",
+      ],
     },
     {
       surface: "attribution",

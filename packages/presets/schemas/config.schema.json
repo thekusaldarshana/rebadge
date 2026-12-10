@@ -417,6 +417,9 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "includeUntracked": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

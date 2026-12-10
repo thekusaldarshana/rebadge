@@ -135,6 +135,7 @@ export const RebadgeConfigSchema = z
       .object({
         include: z.array(z.string().min(1)).optional(),
         exclude: z.array(z.string().min(1)).optional(),
+        includeUntracked: z.boolean().optional(),
       })
       .strict()
       .optional(),

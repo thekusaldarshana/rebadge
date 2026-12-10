@@ -15,6 +15,7 @@ rebadge plan
 rebadge review list
 rebadge apply --regenerate
 rebadge verify
+rebadge handoff --json  # bounded semantic handoff for AI agents/humans
 ```
 
 ## MCP Server

@@ -78,6 +78,7 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
     from?: string | undefined;
     to?: string | undefined;
     presets?: readonly string[] | undefined;
+    includeUntracked?: boolean | undefined;
   }) => {
     const cfgPath = args.configPath
       ? safeRelPath(root, args.configPath, DEFAULT_CONFIG_PATH)
@@ -88,6 +89,7 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
       adapters,
       reporter,
       ...(cfgPath ? { configPath: cfgPath } : {}),
+      ...(args.includeUntracked !== undefined ? { includeUntracked: args.includeUntracked } : {}),
       ...(args.from && args.to
         ? {
             cliOverrides: {
@@ -114,6 +116,7 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
         from: z.string().optional(),
         to: z.string().optional(),
         presets: z.array(z.string()).optional(),
+        includeUntracked: z.boolean().optional(),
       },
       annotations: READ_ONLY_HINTS,
     },
@@ -152,6 +155,7 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
           needsHumanAdvisories,
           possibleMatchesCount: planRes.possibleMatches.length,
           possibleMatches: planRes.possibleMatches.slice(0, 20),
+          warnings: planRes.warnings,
           next: [{ tool: "rebadge_plan", why: "Build deterministic rebrand plan" }],
         });
       } catch (err) {
@@ -172,6 +176,7 @@ export function createRebadgeMcpServer(options: RebadgeMcpServerOptions): McpSer
         from: z.string().optional(),
         to: z.string().optional(),
         presets: z.array(z.string()).optional(),
+        includeUntracked: z.boolean().optional(),
         savePlan: z.boolean().optional(),
       },
       annotations: READ_ONLY_HINTS,

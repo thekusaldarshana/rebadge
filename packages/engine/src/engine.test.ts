@@ -8,6 +8,7 @@ import {
   BufferReporter,
   buildInventory,
   buildPlan,
+  buildSemanticHandoff,
   computePlanDiff,
   computePlanDiffFromArtifact,
   decodeBytes,
@@ -661,5 +662,129 @@ describe("@rebadge/engine", () => {
     expect(svgEv.length).toBe(1);
     expect(svgEv[0]?.line).toBe(1);
     expect(svgEv[0]?.occurrenceIds.length).toBe(2);
+  });
+
+  it("rewrites .changeset/config.json while protecting .changeset/*.md, warns on untracked git files, and builds a bounded Semantic Handoff", async () => {
+    const vfs = new MemoryFileSystem();
+    const enc = new TextEncoder();
+
+    await vfs.writeBytesAtomic(
+      "package.json",
+      enc.encode(
+        JSON.stringify(
+          {
+            name: "orbit",
+            description: "An Orbit workspace for local collaboration",
+            author: "Example Org",
+            homepage: "https://example.org",
+          },
+          null,
+          2,
+        ),
+      ),
+    );
+    await vfs.writeBytesAtomic(
+      ".changeset/config.json",
+      enc.encode(JSON.stringify({ ignore: ["@silver-peak/private"] }, null, 2)),
+    );
+    await vfs.writeBytesAtomic(
+      ".changeset/release-note.md",
+      enc.encode('---\n"@silver-peak/core": minor\n---\n\nInitial Silver Peak release.\n'),
+    );
+    await vfs.writeBytesAtomic(
+      "README.md",
+      enc.encode("# Orbit\n\nLaunch a Silver Peak workspace or talk to Peak directly.\n"),
+    );
+    await vfs.writeBytesAtomic(
+      "scripts/install.sh",
+      enc.encode(
+        [
+          "#!/usr/bin/env bash",
+          'REPO="https://github.com/grandparent-org/legacy-starter"',
+          'SELF="https://github.com/my-org/orbit"',
+        ].join("\n"),
+      ),
+    );
+    await vfs.writeBytesAtomic(
+      ".github/workflows/ci.yml",
+      enc.encode("steps:\n  - uses: actions/checkout@v4\n"),
+    );
+    await vfs.writeBytesAtomic("assets/logo.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00]));
+    await vfs.writeBytesAtomic(
+      "apps/mobile/src/untracked.ts",
+      enc.encode('import { x } from "@silver-peak/shared";\nexport const y = x;\n'),
+    );
+    await vfs.writeBytesAtomic(
+      "apps/mobile/android/app/build.gradle",
+      enc.encode('android { namespace "com.example.silverpeak" }\n'),
+    );
+
+    const vcs = new FakeVcs({
+      isRepo: true,
+      remote: "https://github.com/my-org/orbit.git",
+      trackedFiles: [
+        "package.json",
+        ".changeset/config.json",
+        ".changeset/release-note.md",
+        "README.md",
+        "scripts/install.sh",
+        ".github/workflows/ci.yml",
+        "assets/logo.png",
+      ],
+      untrackedFiles: ["apps/mobile/src/untracked.ts"],
+    });
+
+    // 1. Default git scan skips untracked files with an explicit warning, rewrites .changeset/config.json, protects .changeset/release-note.md
+    const planDefault = await buildPlan({
+      vfs,
+      vcs,
+      cliOverrides: { from: "Silver Peak", to: "Orbit" },
+    });
+    expect(planDefault.inventory.untrackedSkipped).toEqual(["apps/mobile/src/untracked.ts"]);
+    expect(planDefault.warnings.some((w) => w.includes("--include-untracked"))).toBe(true);
+    expect(planDefault.plan.files.some((f) => f.path === ".changeset/config.json")).toBe(true);
+    expect(planDefault.plan.files.some((f) => f.path === ".changeset/release-note.md")).toBe(false);
+
+    // Also verifies English article adjustment in README.md ("a Silver Peak" -> "an Orbit")
+    const readmeEdit = planDefault.plan.files.find((f) => f.path === "README.md")?.edits[0];
+    expect(readmeEdit?.replacement).toBe("an Orbit");
+
+    // 2. Semantic handoff surfaces fragments, upstream grandparent repo, manifest metadata, visual assets, and untracked + ignored native hits
+    const handoff = await buildSemanticHandoff({
+      vfs,
+      vcs,
+      existingPlan: planDefault,
+    });
+    expect(handoff.alreadyHandled.doNotRedundantlySearchFor).toContain("Silver Peak");
+    expect(handoff.brandWordFragments.map((f) => f.word)).toEqual(["peak"]);
+    expect(handoff.brandWordFragments[0]?.occurrences).toBe(1);
+    expect(handoff.upstreamRepoReferences.map((r) => r.repo)).toEqual([
+      "grandparent-org/legacy-starter",
+    ]);
+    expect(handoff.productCopyFiles.some((f) => f.path === "README.md")).toBe(true);
+    const pkgMeta = handoff.productCopyFiles.find((f) => f.path === "package.json");
+    expect(pkgMeta?.metadataFields?.some((m) => m.field === "description")).toBe(true);
+    expect(handoff.visualBrandAssets.map((a) => a.path)).toContain("assets/logo.png");
+    expect(handoff.untrackedAndIgnoredHits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "apps/mobile/src/untracked.ts", kind: "untracked" }),
+        expect.objectContaining({
+          path: "apps/mobile/android/app/build.gradle",
+          kind: "ignored-native-file",
+        }),
+      ]),
+    );
+
+    // 3. Opting into includeUntracked includes the untracked file in the plan
+    const planWithUntracked = await buildPlan({
+      vfs,
+      vcs,
+      includeUntracked: true,
+      cliOverrides: { from: "Silver Peak", to: "Orbit" },
+    });
+    expect(planWithUntracked.inventory.untrackedSkipped).toEqual([]);
+    expect(
+      planWithUntracked.plan.files.some((f) => f.path === "apps/mobile/src/untracked.ts"),
+    ).toBe(true);
   });
 });

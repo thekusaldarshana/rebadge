@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   appendConfigOverrides,
   buildPlan,
+  buildSemanticHandoff,
   computePlanDiff,
   computePlanDiffFromArtifact,
   DEFAULT_CONFIG_PATH,
@@ -24,6 +25,7 @@ export interface DiscoverToolsDeps {
     from?: string | undefined;
     to?: string | undefined;
     presets?: readonly string[] | undefined;
+    includeUntracked?: boolean | undefined;
   }) => BuildPlanOptions;
 }
 
@@ -194,6 +196,53 @@ export function registerDiscoverTools(server: McpServer, deps: DiscoverToolsDeps
           kind: "override.add",
           ...saved,
           next: [{ tool: "rebadge_plan", why: "Rebuild plan incorporating the new overrides" }],
+        });
+      } catch (err) {
+        return errorTool(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "rebadge_handoff",
+    {
+      title: "Generate compact semantic handoff packet for AI agents & humans",
+      description:
+        "Read-only post-rebrand handoff returning ONE bounded packet of ONLY semantic/copy/upstream/visual/untracked items that deterministic rewriting cannot decide, plus an explicit `doNotRedundantlySearchFor` list so the agent never wastes tokens repeating mechanical work.",
+      inputSchema: {
+        configPath: z.string().optional(),
+        from: z.string().optional(),
+        to: z.string().optional(),
+        presets: z.array(z.string()).optional(),
+        includeUntracked: z.boolean().optional(),
+        maxSamples: z.number().int().positive().max(50).optional(),
+      },
+      annotations: READ_ONLY_HINTS,
+    },
+    async (args) => {
+      try {
+        const planInput = makePlanInput(args);
+        const handoff = await buildSemanticHandoff({
+          ...planInput,
+          ...(args.maxSamples !== undefined ? { maxSamples: args.maxSamples } : {}),
+        });
+        return okTool({
+          ok: true,
+          kind: "handoff",
+          handoff,
+          next: handoff.verifiedClean
+            ? [
+                {
+                  tool: "rebadge_verify",
+                  why: "Confirm clean state after completing targeted semantic edits",
+                },
+              ]
+            : [
+                {
+                  tool: "rebadge_plan",
+                  why: "Complete pending mechanical rebrand steps before semantic edits",
+                },
+              ],
         });
       } catch (err) {
         return errorTool(err);

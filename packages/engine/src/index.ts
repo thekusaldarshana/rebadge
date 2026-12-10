@@ -32,6 +32,7 @@ export * from "./render.js";
 export * from "./apply.js";
 export * from "./verify.js";
 export * from "./evaluate.js";
+export * from "./handoff.js";
 export * from "./sync.js";
 
 export interface RebrandOptions {
@@ -49,6 +50,7 @@ export interface RebrandOptions {
   readonly from?: string;
   readonly to?: string;
   readonly presets?: readonly string[];
+  readonly includeUntracked?: boolean;
   readonly apply?: boolean;
   readonly allowOpenReview?: boolean;
   readonly allowDirty?: boolean;
@@ -82,6 +84,9 @@ export async function rebrand(options: RebrandOptions): Promise<RebrandReport> {
     ...(options.configPath ? { configPath: options.configPath } : {}),
     ...(options.decisionsPath ? { decisionsPath: options.decisionsPath } : {}),
     ...(options.inlineConfig ? { inlineConfig: options.inlineConfig } : {}),
+    ...(options.includeUntracked !== undefined
+      ? { includeUntracked: options.includeUntracked }
+      : {}),
     ...(options.from !== undefined || options.to !== undefined || options.presets !== undefined
       ? {
           cliOverrides: {

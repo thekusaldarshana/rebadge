@@ -88,4 +88,13 @@ describe("@rebadge/presets", () => {
     expect(humanIds.has("oauth-clients")).toBe(true);
     expect(humanIds.has("registry-name")).toBe(true);
   });
+
+  it("protects historical .changeset/*.md notes as changelog without protecting .changeset/config.json", () => {
+    const resolved = resolvePresets(["oss-attribution"]);
+    const changelogRule = resolved.surfaceCatalog.rules.find((r) => r.surface === "changelog");
+    expect(changelogRule).toBeDefined();
+    expect(changelogRule?.pathGlobs).toContain(".changeset/*.md");
+    expect(changelogRule?.pathGlobs).toContain("**/.changeset/*.md");
+    expect(changelogRule?.pathGlobs).not.toContain(".changeset/**");
+  });
 });

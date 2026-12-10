@@ -3,6 +3,7 @@
  * (P2.04, P2.05, P2.06, plans/05-engine-pipeline.md).
  */
 import {
+  adjustEnglishArticleEdit,
   aggregatePossibleMatches,
   applyRecordedDecisions,
   applyTextEdits,
@@ -59,6 +60,7 @@ export interface BuildPlanOptions extends LoadConfigOptions {
   readonly reporter?: Reporter;
   readonly clock?: Clock;
   readonly useGit?: boolean;
+  readonly includeUntracked?: boolean;
 }
 
 export interface OccurrenceDetail {
@@ -307,6 +309,8 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
 
   const invStart = clock.nowMs();
   reporter.emit({ type: "stage:start", stage: "inventory" });
+  const effectiveIncludeUntracked =
+    options.includeUntracked ?? resolvedConfig.config.paths?.includeUntracked;
   const inventory = await buildInventory({
     vfs: options.vfs,
     ...(options.vcs ? { vcs: options.vcs } : {}),
@@ -319,6 +323,9 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
       : {}),
     ...(resolvedConfig.config.limits ? { limits: resolvedConfig.config.limits } : {}),
     ...(options.useGit !== undefined ? { useGit: options.useGit } : {}),
+    ...(effectiveIncludeUntracked !== undefined
+      ? { includeUntracked: effectiveIncludeUntracked }
+      : {}),
   });
   warnings.push(...inventory.warnings);
   reporter.emit({
@@ -549,33 +556,58 @@ export async function buildPlan(options: BuildPlanOptions): Promise<PlanBuildRes
     r.occurrenceIds.every((id) => occById.get(id)?.decision?.action === "rewrite"),
   );
 
-  const editsByFile = new Map<string, PlanArtifact["files"][number]["edits"][number][]>();
+  const contentOccsByFile = new Map<string, Occurrence[]>();
   for (const occ of finalOccurrences) {
     if (occ.where.kind !== "content") continue;
-    if (occ.decision?.action !== "rewrite") continue;
-    if (occ.matched.replacement === occ.matched.text) continue;
-    const list = editsByFile.get(occ.where.file) ?? [];
-    list.push({
-      start: occ.where.charStart,
-      end: occ.where.charEnd,
-      replacement: occ.matched.replacement,
-      occurrenceId: occ.id,
-    });
-    editsByFile.set(occ.where.file, list);
+    const list = contentOccsByFile.get(occ.where.file) ?? [];
+    list.push(occ);
+    contentOccsByFile.set(occ.where.file, list);
   }
 
   const files: PlanArtifact["files"][number][] = [];
-  for (const [filePath, edits] of [...editsByFile.entries()].sort(([a], [b]) =>
+  for (const [filePath, fileOccs] of [...contentOccsByFile.entries()].sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
     const entry = fileEntriesByPath.get(filePath);
     if (!entry) continue;
-    edits.sort((a, b) => a.start - b.start);
-    files.push({
-      path: filePath,
-      contentHash: entry.contentHash,
-      edits,
-    });
+    const fileText = entry.text ?? "";
+    fileOccs.sort((a, b) => a.where.charStart - b.where.charStart);
+
+    const edits: PlanArtifact["files"][number]["edits"][number][] = [];
+    let minStart = 0;
+    for (const occ of fileOccs) {
+      if (occ.decision?.action === "rewrite" && occ.matched.replacement !== occ.matched.text) {
+        const adjusted = adjustEnglishArticleEdit(
+          fileText,
+          {
+            start: occ.where.charStart,
+            end: occ.where.charEnd,
+            replacement: occ.matched.replacement,
+            occurrenceId: occ.id,
+          },
+          occ.matched.text,
+          occ.context.role,
+          minStart,
+        );
+        edits.push({
+          start: adjusted.start,
+          end: adjusted.end,
+          replacement: adjusted.replacement,
+          occurrenceId: occ.id,
+        });
+        minStart = Math.max(minStart, adjusted.end);
+      } else {
+        minStart = Math.max(minStart, occ.where.charEnd);
+      }
+    }
+
+    if (edits.length > 0) {
+      files.push({
+        path: filePath,
+        contentHash: entry.contentHash,
+        edits,
+      });
+    }
   }
 
   const changedPaths: string[] = [

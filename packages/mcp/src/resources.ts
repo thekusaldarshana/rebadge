@@ -112,14 +112,45 @@ export function registerResourcesAndPrompts(server: McpServer, vfs: FileSystem):
           content: {
             type: "text",
             text: [
-              `Rebrand this repository from "${from}" to "${to}" using ONLY rebadge MCP tools:`,
+              `Rebrand this repository from "${from}" to "${to}" using a zero-redundancy two-phase workflow:`,
+              "Phase 1 — Mechanical (use ONLY rebadge MCP tools; never run global sed/find-replace or edit lockfiles):",
               "1. Call `rebadge_inspect` to map brand surfaces, detected adapters, and `needsHuman` advisories.",
-              "2. Call `rebadge_plan` and note the returned `planHash` and `openReviewClusterCount`.",
-              "3. If open review clusters exist, paginate `rebadge_review_list` -> inspect with `rebadge_review_show` -> record reasoned decisions with `rebadge_decide` (never blindly protect everything or blindly rewrite external links).",
-              "4. NEVER decide `needsHuman: true` identity advisories (bundle IDs, signing keys, update feeds, OAuth clients, domains) alone — present them explicitly to the human.",
-              "5. Call `rebadge_apply` with the exact `planHash` from the final plan.",
-              "6. Call `rebadge_verify` to confirm zero leftovers and idempotence.",
-              "7. Never run global sed/find-replace and never text-edit lockfiles.",
+              "2. Call `rebadge_discover` if near-miss variants exist; persist wanted ones via `rebadge_override_add`.",
+              "3. Call `rebadge_plan` and note `planHash`, `openReviewClusterCount`, and any untracked-file warnings.",
+              "4. If open review clusters exist, paginate `rebadge_review_list` -> `rebadge_review_show` -> `rebadge_decide`.",
+              "5. NEVER decide `needsHuman: true` identity advisories (bundle IDs, signing keys, update feeds, OAuth clients, domains) alone — present them explicitly to the human.",
+              "6. Call `rebadge_apply` with the exact `planHash` from the final plan.",
+              "7. Call `rebadge_verify` to confirm zero leftovers and idempotence.",
+              "Phase 2 — Semantic finish (bounded, minimal-token pass):",
+              "8. Call `rebadge_handoff` ONCE to get the bounded semantic packet (`brandWordFragments`, `upstreamRepoReferences`, `productCopyFiles`, `untrackedAndIgnoredHits`, `visualBrandAssets`, `needsHumanAdvisories`).",
+              "9. Do NOT re-grep the repository for canonical old-brand variants listed in `alreadyHandled.doNotRedundantlySearchFor`; inspect and edit ONLY the targeted files returned by `rebadge_handoff`.",
+            ].join("\n"),
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "semantic-finish",
+    {
+      title: "Finish semantic rebranding using rebadge_handoff",
+      description:
+        "Zero-redundancy post-rebrand pass over shortened brand fragments, upstream URLs, product copy, and untracked/native leftovers.",
+    },
+    () => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: [
+              "Finish the semantic rebrand pass efficiently using `rebadge_handoff`:",
+              "1. Call `rebadge_handoff` to obtain the bounded handoff packet.",
+              "2. Respect `alreadyHandled.doNotRedundantlySearchFor`: do NOT waste tokens grepping the repo for canonical old-brand forms that `rebadge` already verified.",
+              "3. If `mechanicalGate.openReviewClustersTotal > 0` or `untrackedAndIgnoredHits` has untracked files, settle them via `rebadge` first.",
+              "4. Edit ONLY the targeted locations in `brandWordFragments`, `upstreamRepoReferences`, `productCopyFiles`, and gitignored native manifests.",
+              "5. Present `needsHumanAdvisories` and `visualBrandAssets` to the human, then run `rebadge_verify`.",
             ].join("\n"),
           },
         },

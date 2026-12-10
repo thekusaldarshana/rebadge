@@ -29,13 +29,26 @@ rebadge mcp --cwd /path/to/repo
 
 | Category | Names | Safety / Annotations |
 | --- | --- | --- |
-| Read-only tools | `rebadge_inspect`, `rebadge_plan`, `rebadge_diff`, `rebadge_discover`, `rebadge_review_list`, `rebadge_review_show`, `rebadge_verify`, `rebadge_explain`, `rebadge_sync_status`, `rebadge_sync_radar`, `rebadge_evaluate` | `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` |
+| Read-only tools | `rebadge_inspect`, `rebadge_plan`, `rebadge_diff`, `rebadge_discover`, `rebadge_review_list`, `rebadge_review_show`, `rebadge_verify`, `rebadge_handoff`, `rebadge_explain`, `rebadge_sync_status`, `rebadge_sync_radar`, `rebadge_evaluate` | `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` |
 | Config / decision write tools | `rebadge_decide`, `rebadge_override_add` | Writes `.rebadge/decisions.jsonc` or `rebadge.jsonc` (comment-preserving); `rebadge_decide` supports `dryRun: true` |
 | Destructive tools | `rebadge_apply`, `rebadge_undo`, `rebadge_sync_run` | `destructiveHint: true`; `rebadge_apply` requires exact `planHash` |
 | Resources | `rebadge://config`, `rebadge://decisions`, `rebadge://plan`, `rebadge://advisories`, `rebadge://schemas/config` | Read-only JSON/JSON Schema resources |
-| Prompts | `rebrand-repo`, `triage-review-queue`, `sync-upstream` | Pre-written safe workflows |
+| Prompts | `rebrand-repo`, `semantic-finish`, `triage-review-queue`, `sync-upstream` | Pre-written safe workflows |
 
 Every path parameter is confined strictly inside `--cwd` via `resolveWithinRoot` (`E_PATH_ESCAPE` on any escape attempt).
+
+## 1.5 Zero-Redundancy Two-Phase Agent Harness
+
+`rebadge` exists to **eliminate redundant AI token spend** while making rebrands safer than ad-hoc agent editing:
+
+1. **Phase 1 — Mechanical layer (`rebadge` handles 98%+ deterministically):** canonical brand styles, identifiers, package scopes, path renames, English indefinite articles (`a` ↔ `an`), lockfile regeneration, and OSS license/attribution protection. The agent only triages open review clusters (`rebadge decide`) and never manually edits bulk occurrences.
+2. **Phase 2 — Semantic handoff (`rebadge handoff --json` / `rebadge_handoff`):** emits ONE bounded JSON packet containing **only** what deterministic rewriting cannot decide:
+   - `alreadyHandled.doNotRedundantlySearchFor`: canonical old-brand forms already verified clean so the agent **never wastes tokens re-grepping the repository**.
+   - `brandWordFragments`: shortened single-word brand nicknames from multi-word brands (e.g., standalone `"Peak"` from `"Silver Peak"`) with exact `file:line` locations.
+   - `upstreamRepoReferences`: distinct external GitHub/GitLab/Bitbucket repos remaining in scripts, CI workflows, and manifests (surfaces multi-generation grandparent forks).
+   - `productCopyFiles`: top-level `README.md` / `AGENTS.md` / `CLAUDE.md` docs + inline `description`/`author`/`homepage`/`repository` metadata from manifests (so the agent doesn't open every `package.json`).
+   - `untrackedAndIgnoredHits`: untracked non-ignored files and gitignored native platform manifests (`android/`, `ios/`) containing the old brand.
+   - `visualBrandAssets` & `needsHumanAdvisories`: binary/SVG design assets and human-owned identity decisions.
 
 ## 2. Using `rebadge` via CLI `--json` (Contract v1)
 

@@ -513,4 +513,47 @@ describe("@rebadge/cli", () => {
     expect(scanData.possibleMatchesTruncated).toBe(true);
     expect(scanData.truncated).toBe(true);
   });
+
+  it("emits semantic handoff packet via `rebadge handoff --json` and supports `--include-untracked`", async () => {
+    const vfs = new MemoryFileSystem(
+      {
+        "rebadge.jsonc": JSON.stringify({
+          version: 1,
+          from: { name: "Silver Peak" },
+          to: { name: "Orbit" },
+          presets: ["oss-attribution"],
+        }),
+        "README.md": "# Orbit\n\nTalk to Peak for details.\n",
+        "src/untracked.ts": 'export const title = "Silver Peak";\n',
+      },
+      { root: "/handoff-repo" },
+    );
+    const vcs = new FakeVcs({
+      isRepo: true,
+      trackedFiles: ["rebadge.jsonc", "README.md"],
+      untrackedFiles: ["src/untracked.ts"],
+    });
+    const io = { vfs, vcs, isTty: false };
+
+    const handoffRes = await execCli(["handoff", "--json"], io);
+    expect(handoffRes.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const handoffEnv = JsonEnvelopeSchema.parse(JSON.parse(handoffRes.stdout));
+    expect(handoffEnv.kind).toBe("handoff");
+    const handoffData = handoffEnv.data as {
+      brandWordFragments: { word: string }[];
+      untrackedAndIgnoredHits: { path: string; kind: string }[];
+    };
+    expect(handoffData.brandWordFragments.map((f) => f.word)).toEqual(["peak"]);
+    expect(handoffData.untrackedAndIgnoredHits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "src/untracked.ts", kind: "untracked" }),
+      ]),
+    );
+
+    const planWithUntracked = await execCli(["plan", "--include-untracked", "--json"], io);
+    expect(planWithUntracked.exitCode).toBe(EXIT_CODES.SUCCESS);
+    const planEnv = JsonEnvelopeSchema.parse(JSON.parse(planWithUntracked.stdout));
+    const planData = planEnv.data as { summary: { filesChanged: number } };
+    expect(planData.summary.filesChanged).toBe(1);
+  });
 });

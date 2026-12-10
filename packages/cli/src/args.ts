@@ -16,6 +16,7 @@ export const KNOWN_COMMANDS = new Set([
   "decide",
   "apply",
   "verify",
+  "handoff",
   "undo",
   "explain",
   "config",
@@ -58,6 +59,7 @@ export interface ParsedCliArgs {
     readonly planHash?: string;
     readonly allowOpen: boolean;
     readonly allowDirty: boolean;
+    readonly includeUntracked: boolean;
     readonly regenerate: boolean;
     readonly commit: boolean;
     readonly message?: string;
@@ -146,6 +148,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         "plan-hash": { type: "string" },
         "allow-open": { type: "boolean", default: false },
         "allow-dirty": { type: "boolean", default: false },
+        "include-untracked": { type: "boolean", default: false },
         regenerate: { type: "boolean", default: false },
         commit: { type: "boolean", default: false },
         message: { type: "string", short: "m" },
@@ -275,6 +278,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       ...(planHash !== undefined ? { planHash } : {}),
       allowOpen: getBool(values["allow-open"]),
       allowDirty: getBool(values["allow-dirty"]),
+      includeUntracked: getBool(values["include-untracked"]),
       regenerate: getBool(values.regenerate),
       commit: getBool(values.commit),
       ...(message !== undefined ? { message } : {}),

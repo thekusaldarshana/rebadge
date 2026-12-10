@@ -14,6 +14,7 @@ import { normalizeBrandSpec, type BrandSpec, type BrandSpecInput } from "./name.
 import { createOccurrence, type FileKind, type Occurrence } from "./occurrence.js";
 import { compilePolicy, evaluatePolicy, type PolicyRule, type PolicyWarning } from "./policy.js";
 import {
+  adjustEnglishArticleEdit,
   applyTextEdits,
   computeReplacement,
   detectBrandCollisions,
@@ -123,14 +124,26 @@ export function rewriteText(text: string, options: RewriteTextOptions): RewriteT
   const clusters = buildClusters(occurrences);
 
   const edits: TextEdit[] = [];
+  let minStart = 0;
   for (const occ of occurrences) {
-    if (occ.decision?.action === "rewrite") {
-      edits.push({
+    if (occ.decision?.action === "rewrite" && occ.matched.replacement !== occ.matched.text) {
+      const baseEdit: TextEdit = {
         start: occ.where.charStart,
         end: occ.where.charEnd,
         replacement: occ.matched.replacement,
         occurrenceId: occ.id,
-      });
+      };
+      const adjusted = adjustEnglishArticleEdit(
+        text,
+        baseEdit,
+        occ.matched.text,
+        occ.context.role,
+        minStart,
+      );
+      edits.push(adjusted);
+      minStart = Math.max(minStart, adjusted.end);
+    } else {
+      minStart = Math.max(minStart, occ.where.charEnd);
     }
   }
 
