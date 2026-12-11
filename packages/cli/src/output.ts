@@ -612,6 +612,7 @@ Commands:
   evaluate            Run non-destructive overlay conformance & scorecard check
   schema [name]       Print JSON Schema (config|decisions|plan|report|advisory|scorecard)
   agent-docs          Print AGENTS.md workflow snippet and MCP configuration
+  skills <subcommand> Install, inspect, or remove the bundled agent skill (install|status|uninstall)
   sync <subcommand>   Upstream fork sync workflow (init|status|run|radar|abort)
   mcp                 Start MCP stdio server for AI coding agents
 

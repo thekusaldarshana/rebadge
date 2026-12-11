@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T20:14:32.646Z",
+  "generatedAt": "2026-12-11T13:07:10.321Z",
   "reports": [
     {
       "name": "pnpm-monorepo",
@@ -73,7 +73,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (fab891945bfa) across reversed input order."
+          "detail": "Identical planHash (0a9f672720f1) across reversed input order."
         },
         {
           "id": "I12",
@@ -114,7 +114,7 @@
       "falseRewriteRate": 0,
       "falseProtectRate": 0,
       "advisoriesCount": 5,
-      "durationMs": 51
+      "durationMs": 50
     },
     {
       "name": "nextjs-web-app",
@@ -189,7 +189,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (f5acabd3fb58) across reversed input order."
+          "detail": "Identical planHash (7bc1ec12405a) across reversed input order."
         },
         {
           "id": "I12",
@@ -230,7 +230,7 @@
       "falseRewriteRate": 0,
       "falseProtectRate": 0,
       "advisoriesCount": 4,
-      "durationMs": 14
+      "durationMs": 12
     },
     {
       "name": "vite-react-spa",
@@ -305,7 +305,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (eb7c004dd8c9) across reversed input order."
+          "detail": "Identical planHash (c5d6c539cada) across reversed input order."
         },
         {
           "id": "I12",
@@ -346,7 +346,7 @@
       "falseRewriteRate": 0,
       "falseProtectRate": 0,
       "advisoriesCount": 2,
-      "durationMs": 11
+      "durationMs": 13
     },
     {
       "name": "electron-desktop",
@@ -421,7 +421,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (66ae4cd40626) across reversed input order."
+          "detail": "Identical planHash (2971d9edaba8) across reversed input order."
         },
         {
           "id": "I12",
@@ -462,7 +462,7 @@
       "falseRewriteRate": 0,
       "falseProtectRate": 0,
       "advisoriesCount": 5,
-      "durationMs": 16
+      "durationMs": 23
     },
     {
       "name": "expo-mobile",
@@ -537,7 +537,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (74d2500c8ca7) across reversed input order."
+          "detail": "Identical planHash (4239b1f84d75) across reversed input order."
         },
         {
           "id": "I12",
@@ -578,7 +578,7 @@
       "falseRewriteRate": 0,
       "falseProtectRate": 0,
       "advisoriesCount": 5,
-      "durationMs": 14
+      "durationMs": 13
     },
     {
       "name": "python-cli",
@@ -652,7 +652,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (5cf1fe15cda8) across reversed input order."
+          "detail": "Identical planHash (57954b1fecd8) across reversed input order."
         },
         {
           "id": "I12",
@@ -693,7 +693,7 @@
       "falseRewriteRate": 0,
       "falseProtectRate": 0,
       "advisoriesCount": 2,
-      "durationMs": 9
+      "durationMs": 13
     },
     {
       "name": "rust-cargo-cli",
@@ -767,7 +767,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (fd263eb03ad9) across reversed input order."
+          "detail": "Identical planHash (f46831eeb304) across reversed input order."
         },
         {
           "id": "I12",
@@ -882,7 +882,7 @@
           "id": "I11",
           "name": "Determinism",
           "passed": true,
-          "detail": "Identical planHash (259aabc6f3db) across reversed input order."
+          "detail": "Identical planHash (d4000c504d94) across reversed input order."
         },
         {
           "id": "I12",

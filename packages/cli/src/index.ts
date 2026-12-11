@@ -25,11 +25,12 @@ import {
   formatErrorText,
 } from "./output.js";
 
-export const CLI_VERSION = "0.1.0";
+export const CLI_VERSION = "0.1.1";
 
 export * from "./args.js";
 export * from "./output.js";
 export * from "./commands.js";
+export * from "./skills-installer.js";
 
 export interface CliRuntimeIo {
   readonly cwd?: string;

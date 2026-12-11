@@ -64,7 +64,7 @@ Point any MCP-compatible coding agent (Claude Code, Codex, Cursor, Windsurf, etc
 }
 ```
 
-Include [`skills/rebadge/SKILL.md`](skills/rebadge/SKILL.md) (or generate a repo-local guide with `rebadge agent-docs`). See [`docs/agent-guide.md`](docs/agent-guide.md) for the complete MCP tool catalog, `--json` contract, and CI exit codes.
+Include [`skills/rebadge/SKILL.md`](skills/rebadge/SKILL.md) automatically by installing globally (`npm i -g rebadge` installs to `~/.agents/skills/rebadge` and links into detected agents; manage anytime via `rebadge skills status|install|uninstall`, or sync into projects with `npx skills sync -y`). You can also generate a repo-local guide with `rebadge agent-docs`. See [`docs/agent-guide.md`](docs/agent-guide.md) for the complete MCP tool catalog, `--json` contract, and CI exit codes.
 
 ---
 

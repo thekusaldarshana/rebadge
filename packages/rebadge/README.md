@@ -8,6 +8,16 @@ Rebrand cloned third-party codebases safely, deterministically, and keep forks i
 npm i -g rebadge
 ```
 
+Global install automatically installs the bundled `rebadge` agent skill into `~/.agents/skills/rebadge` and links it into any detected coding agents on your machine (Claude Code, Codex, Gemini/Antigravity, OpenCode, Cursor, Windsurf, Copilot). Set `REBADGE_SKIP_SKILL_INSTALL=1` to skip auto-install, or manage it explicitly anytime:
+
+```bash
+rebadge skills status
+rebadge skills install --global     # or --project / --agent claude-code,codex
+rebadge skills uninstall --global
+```
+
+Projects that depend on `rebadge` can also sync the bundled skill via `npx skills sync -y`.
+
 ## Quick Start
 
 ```bash

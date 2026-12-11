@@ -23,6 +23,7 @@ export const KNOWN_COMMANDS = new Set([
   "evaluate",
   "schema",
   "agent-docs",
+  "skills",
   "sync",
   "mcp",
 ]);
@@ -76,6 +77,10 @@ export interface ParsedCliArgs {
     readonly accept: boolean;
     readonly apply: boolean;
     readonly kind?: string;
+    readonly global: boolean;
+    readonly project: boolean;
+    readonly agents?: readonly string[];
+    readonly copy: boolean;
   };
 }
 
@@ -165,6 +170,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         accept: { type: "boolean", default: false },
         apply: { type: "boolean", default: false },
         kind: { type: "string" },
+        global: { type: "boolean", short: "g", default: false },
+        project: { type: "boolean", short: "p", default: false },
+        agent: { type: "string", short: "a", multiple: true },
+        copy: { type: "boolean", default: false },
       },
     });
   } catch (err) {
@@ -245,6 +254,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   const branch = getString(values.branch);
   const ref = getString(values.ref);
   const kind = getString(values.kind);
+  const agents = getStringList(values.agent);
 
   return {
     command,
@@ -295,6 +305,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       accept: getBool(values.accept),
       apply: getBool(values.apply),
       ...(kind !== undefined ? { kind } : {}),
+      global: getBool(values.global),
+      project: getBool(values.project),
+      ...(agents !== undefined ? { agents } : {}),
+      copy: getBool(values.copy),
     },
   };
 }

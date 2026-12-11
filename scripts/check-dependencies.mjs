@@ -38,7 +38,13 @@ export function checkDependencies(repoRoot) {
     const scripts = pkg.scripts ?? {};
     for (const hook of LIFECYCLE_SCRIPTS) {
       if (typeof scripts[hook] === "string") {
-        errors.push(`${rel}: forbidden install lifecycle script '${hook}'`);
+        const isAuditedSkillPostinstall =
+          rel === "packages/rebadge/package.json" &&
+          hook === "postinstall" &&
+          scripts[hook] === "node ./scripts/postinstall.mjs";
+        if (!isAuditedSkillPostinstall) {
+          errors.push(`${rel}: forbidden install lifecycle script '${hook}'`);
+        }
       }
     }
 

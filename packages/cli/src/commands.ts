@@ -53,6 +53,7 @@ import {
 import { handleApplyCommand, handleDiffCommand } from "./diff-apply-commands.js";
 import { handleDiscoverCommand, handleOverrideCommand } from "./discover-command.js";
 import { handleDecideCommand, handleReviewCommand } from "./review-commands.js";
+import { handleSkillsCommand } from "./skills-command.js";
 import { handleSyncCommand } from "./sync-command.js";
 
 export interface CommandContext {
@@ -677,6 +678,10 @@ export async function dispatchCommand(ctx: CommandContext): Promise<CommandOutpu
 
   if (command === "override") {
     return handleOverrideCommand(ctx);
+  }
+
+  if (command === "skills") {
+    return handleSkillsCommand(ctx);
   }
 
   if (command === "sync") {

@@ -1,8 +1,17 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXIT_CODES } from "@rebadge/core";
 import { FakeVcs, MemoryFileSystem } from "@rebadge/engine";
 import { JsonEnvelopeSchema } from "@rebadge/presets";
-import { runCli, type CliRuntimeIo } from "./index.js";
+import {
+  getRebadgeSkillsStatus,
+  installRebadgeSkills,
+  runCli,
+  uninstallRebadgeSkills,
+  type CliRuntimeIo,
+} from "./index.js";
 
 async function execCli(argv: readonly string[], io: CliRuntimeIo = {}) {
   let stdout = "";
@@ -555,5 +564,69 @@ describe("@rebadge/cli", () => {
     const planEnv = JsonEnvelopeSchema.parse(JSON.parse(planWithUntracked.stdout));
     const planData = planEnv.data as { summary: { filesChanged: number } };
     expect(planData.summary.filesChanged).toBe(1);
+  });
+
+  it("installs, inspects, and uninstalls bundled agent skills globally and per-project", async () => {
+    const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "rebadge-skills-home-"));
+    const tmpProj = fs.mkdtempSync(path.join(os.tmpdir(), "rebadge-skills-proj-"));
+    try {
+      // Simulate installed Claude Code & Gemini/Antigravity directories in home
+      fs.mkdirSync(path.join(tmpHome, ".claude"), { recursive: true });
+      fs.mkdirSync(path.join(tmpHome, ".gemini", "config"), { recursive: true });
+
+      const installed = installRebadgeSkills({ scope: "global", homeDir: tmpHome });
+      expect(installed.filesInstalled).toContain("SKILL.md");
+      expect(installed.filesInstalled).toContain("references/judging-clusters.md");
+      expect(fs.existsSync(path.join(tmpHome, ".agents", "skills", "rebadge", "SKILL.md"))).toBe(
+        true,
+      );
+      expect(installed.agents.map((a) => a.agent)).toEqual(["claude-code", "gemini"]);
+      expect(fs.existsSync(path.join(tmpHome, ".claude", "skills", "rebadge", "SKILL.md"))).toBe(
+        true,
+      );
+      expect(
+        fs.existsSync(path.join(tmpHome, ".gemini", "config", "skills", "rebadge", "SKILL.md")),
+      ).toBe(true);
+
+      const status = getRebadgeSkillsStatus({ scope: "global", homeDir: tmpHome });
+      expect(status.canonical.installed).toBe(true);
+      expect(status.agents.find((a) => a.id === "claude-code")?.installed).toBe(true);
+
+      const removed = uninstallRebadgeSkills({ scope: "global", homeDir: tmpHome });
+      expect(removed.removed.length).toBe(3);
+      expect(fs.existsSync(path.join(tmpHome, ".agents", "skills", "rebadge"))).toBe(false);
+
+      // CLI project-scope install -> status -> uninstall
+      fs.mkdirSync(path.join(tmpProj, ".claude"), { recursive: true });
+      const cliInstall = await execCli(["skills", "install", "--project", "--copy", "--json"], {
+        cwd: tmpProj,
+        isTty: false,
+      });
+      expect(cliInstall.exitCode).toBe(EXIT_CODES.SUCCESS);
+      const installEnv = JsonEnvelopeSchema.parse(JSON.parse(cliInstall.stdout));
+      expect(installEnv.kind).toBe("skills.install");
+      expect(fs.existsSync(path.join(tmpProj, ".agents", "skills", "rebadge", "SKILL.md"))).toBe(
+        true,
+      );
+      expect(fs.existsSync(path.join(tmpProj, ".claude", "skills", "rebadge", "SKILL.md"))).toBe(
+        true,
+      );
+
+      const cliStatus = await execCli(["skills", "status", "--project", "--json"], {
+        cwd: tmpProj,
+        isTty: false,
+      });
+      expect(cliStatus.exitCode).toBe(EXIT_CODES.SUCCESS);
+
+      const cliUninstall = await execCli(["skills", "uninstall", "--project", "--json"], {
+        cwd: tmpProj,
+        isTty: false,
+      });
+      expect(cliUninstall.exitCode).toBe(EXIT_CODES.SUCCESS);
+      expect(fs.existsSync(path.join(tmpProj, ".agents", "skills", "rebadge"))).toBe(false);
+    } finally {
+      fs.rmSync(tmpHome, { recursive: true, force: true });
+      fs.rmSync(tmpProj, { recursive: true, force: true });
+    }
   });
 });

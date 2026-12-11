@@ -52,7 +52,7 @@ import type {
 } from "./ports.js";
 import { NullReporter, RealClock } from "./vcs.js";
 
-export const TOOL_VERSION = "0.1.0";
+export const TOOL_VERSION = "0.1.1";
 
 export interface BuildPlanOptions extends LoadConfigOptions {
   readonly vcs?: Vcs;

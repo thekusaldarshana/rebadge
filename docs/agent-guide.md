@@ -92,10 +92,24 @@ Stable exit codes:
 
 ## 4. Installing the Skill Pack
 
-Copy or symlink [`skills/rebadge/`](../skills/rebadge/SKILL.md) into your agent harness's skills directory. The skill instructs agents to:
+Installing `rebadge` globally automatically installs [`skills/rebadge/`](../skills/rebadge/SKILL.md) to `~/.agents/skills/rebadge` and links it into detected coding agents on your machine (Claude Code, Codex, Gemini/Antigravity, OpenCode, Cursor, Windsurf, Copilot):
+
+```bash
+npm i -g rebadge
+
+# Inspect, reinstall, or install per-project anytime:
+rebadge skills status
+rebadge skills install --global     # or --project / --agent claude-code,codex
+rebadge skills uninstall --global
+```
+
+Set `REBADGE_SKIP_SKILL_INSTALL=1` to skip auto-installation during `npm i -g rebadge`. Projects using `rebadge` as a dependency can also sync the bundled skill via `npx skills sync -y`.
+
+The skill instructs agents to:
 - Never use global `sed`/find-replace or hand-edit lockfiles.
 - Triage every cluster with a written `--reason`.
 - Surface every `needsHuman: true` identity advisory (`bundle-identity`, `url-scheme`, `update-feed-and-signing`, `oauth-clients`, `registry-name`) directly to the human before finalizing.
+- Call `rebadge handoff --json` / `rebadge_handoff` after `rebadge verify` instead of redundantly grepping the repo.
 
 ## 5. Agent Troubleshooting
 

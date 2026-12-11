@@ -1,8 +1,9 @@
 {
   "name": "rebadge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Rebrand cloned third-party codebases safely, deterministically, and keep forks in sync with upstream",
   "keywords": [
+    "agent-skills",
     "cli",
     "codemod",
     "fork",
@@ -23,6 +24,8 @@
   },
   "files": [
     "dist",
+    "scripts",
+    "skills",
     "LICENSE",
     "README.md"
   ],
@@ -40,6 +43,7 @@
   },
   "scripts": {
     "build": "tsdown",
+    "postinstall": "node ./scripts/postinstall.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

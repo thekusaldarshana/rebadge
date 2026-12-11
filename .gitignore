@@ -8,4 +8,5 @@ Thumbs.db
 *.log
 .tmp/
 tmp/
+packages/rebadge/skills/
 packages/testkit/corpus/.cache/
