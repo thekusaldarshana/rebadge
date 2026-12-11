@@ -41,4 +41,4 @@ jobs:
           path: sbom.cdx.json
       - name: Dry-run publish check
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == 'true' }}
-        run: pnpm -r --filter '!@rebadge/testkit' publish --dry-run --no-git-checks
+        run: pnpm --filter rebadge publish --dry-run --no-git-checks

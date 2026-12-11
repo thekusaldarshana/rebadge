@@ -2,6 +2,12 @@
 
 Rebrand cloned third-party codebases safely, deterministically, and keep forks in sync with upstream.
 
+## Install
+
+```bash
+npm i -g rebadge
+```
+
 ## Quick Start
 
 ```bash
